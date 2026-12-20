@@ -1,5 +1,21 @@
 {
   "name": "ticketflow",
   "private": true,
-  "workspaces": ["packages/*"]
+  "packageManager": "bun@1.4.2",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "bun run --parallel --filter '@ticketflow/server' --filter '@ticketflow/web' dev",
+    "dev:server": "bun run --filter '@ticketflow/server' dev",
+    "dev:web": "bun run --filter '@ticketflow/web' dev",
+    "build": "bun run --filter '@ticketflow/server' build && bun run --filter '@ticketflow/web' build",
+    "build:server": "bun run --filter '@ticketflow/server' build",
+    "build:web": "bun run --filter '@ticketflow/web' build",
+    "test": "bun run --filter '@ticketflow/server' test && bun run --filter '@ticketflow/web' test",
+    "lint": "bun run --filter '@ticketflow/web' lint",
+    "db:check": "bun run --filter '@ticketflow/db' db:check",
+    "db:generate": "bun run --filter '@ticketflow/db' db:generate",
+    "db:migrate": "bun run --filter '@ticketflow/db' db:migrate",
+    "db:push": "bun run --filter '@ticketflow/db' db:push",
+    "db:studio": "bun run --filter '@ticketflow/db' db:studio"
+  }
 }

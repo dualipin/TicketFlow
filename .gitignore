@@ -23,6 +23,9 @@ dev-dist/
 *.sqlite
 *.sqlite3
 
+# Local runtime data (SQLite + uploads)
+/data/
+
 # Build & framework caches
 .turbo/
 

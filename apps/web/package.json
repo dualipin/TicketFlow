@@ -1,5 +1,5 @@
 {
-  "name": "frontend",
+  "name": "@ticketflow/web",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -21,6 +21,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.107.1",
     "@tanstack/react-query-devtools": "^5.107.1",
+    "@ticketflow/shared": "workspace:*",
     "border-beam": "^1.4.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

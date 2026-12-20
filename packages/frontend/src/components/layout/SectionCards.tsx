@@ -59,17 +59,17 @@ export const SectionCards: React.FC = () => {
   return (
     <div className="grid grid-cols-1 gap-4 @xl/main:grid-cols-2 @5xl/main:grid-cols-4">
       {/* 1. Reparaciones en Taller */}
-      <Card className="@container/card bg-card border-border shadow-2xs">
+      <Card className="@container/card bg-card border-border shadow-none">
         <CardHeader>
           <CardDescription className="text-sm text-muted-foreground font-medium text-balance">
             Taller Activo
           </CardDescription>
-          <CardTitle className="text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+          <CardTitle className="text-2xl font-medium tabular-nums tracking-[-0.026em] text-foreground">
             <NumberFlow value={ticketsActivosCount} />
           </CardTitle>
           <CardAction>
-            <Badge variant="outline" className="gap-1.5 px-2.5 py-0.5 text-xs font-normal border-border bg-secondary/80">
-              <Wrench className="size-3.5 text-primary" />
+            <Badge variant="outline" className="gap-1.5 px-2 py-0.5 text-xs font-normal border-border bg-secondary/80">
+              <Wrench strokeWidth={1.75} className="size-3.5 text-muted-foreground" />
               <span>En Cola</span>
             </Badge>
           </CardAction>
@@ -85,20 +85,20 @@ export const SectionCards: React.FC = () => {
       </Card>
 
       {/* 2. Listos para Entrega */}
-      <Card className="@container/card bg-card border-border shadow-2xs">
+      <Card className="@container/card bg-card border-border shadow-none">
         <CardHeader>
           <CardDescription className="text-sm text-muted-foreground font-medium text-balance">
             Listos para Entrega
           </CardDescription>
-          <CardTitle className="text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+          <CardTitle className="text-2xl font-medium tabular-nums tracking-[-0.026em] text-foreground">
             <NumberFlow value={ticketsListosCount} />
           </CardTitle>
           <CardAction>
             <Badge
-              variant="outline"
-              className="gap-1.5 px-2.5 py-0.5 text-xs font-normal border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+              variant="secondary"
+              className="gap-1.5 px-2 py-0.5 text-xs font-normal text-foreground"
             >
-              <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+              <CheckCircle2 strokeWidth={1.75} className="size-3.5 text-foreground" />
               <span>Por Cobrar</span>
             </Badge>
           </CardAction>
@@ -114,12 +114,12 @@ export const SectionCards: React.FC = () => {
       </Card>
 
       {/* 3. Ingresos / Ventas del Turno */}
-      <Card className="@container/card bg-card border-border shadow-2xs">
+      <Card className="@container/card bg-card border-border shadow-none">
         <CardHeader>
           <CardDescription className="text-sm text-muted-foreground font-medium text-balance">
             Ventas del Turno
           </CardDescription>
-          <CardTitle className="text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+          <CardTitle className="text-2xl font-medium tabular-nums tracking-[-0.026em] text-foreground">
             <NumberFlow
               value={totalVentasTurno}
               format={{ style: 'currency', currency: 'MXN' }}
@@ -127,8 +127,8 @@ export const SectionCards: React.FC = () => {
             />
           </CardTitle>
           <CardAction>
-            <Badge variant="outline" className="gap-1.5 px-2.5 py-0.5 text-xs font-normal border-border bg-secondary/80">
-              <TrendingUp className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+            <Badge variant="outline" className="gap-1.5 px-2 py-0.5 text-xs font-normal border-border bg-secondary/80">
+              <TrendingUp strokeWidth={1.75} className="size-3.5 text-muted-foreground" />
               <span>PdV + Taller</span>
             </Badge>
           </CardAction>
@@ -144,12 +144,12 @@ export const SectionCards: React.FC = () => {
       </Card>
 
       {/* 4. Efectivo en Turno / Caja */}
-      <Card className="@container/card bg-card border-border shadow-2xs">
+      <Card className="@container/card bg-card border-border shadow-none">
         <CardHeader>
           <CardDescription className="text-sm text-muted-foreground font-medium text-balance">
             Efectivo en Caja
           </CardDescription>
-          <CardTitle className="text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+          <CardTitle className="text-2xl font-medium tabular-nums tracking-[-0.026em] text-foreground">
             <NumberFlow
               value={montoCaja}
               format={{ style: 'currency', currency: 'MXN' }}
@@ -160,17 +160,17 @@ export const SectionCards: React.FC = () => {
             {corteData?.activo ? (
               <Badge
                 variant="outline"
-                className="gap-1.5 px-2.5 py-0.5 text-xs font-normal border-border bg-secondary/80 text-foreground"
+                className="gap-1.5 px-2 py-0.5 text-xs font-normal border-border bg-secondary/80 text-foreground"
               >
-                <Coins className="size-3.5 text-amber-500 dark:text-amber-400" />
+                <Coins strokeWidth={1.75} className="size-3.5 text-muted-foreground" />
                 <span>Arqueo Vivo</span>
               </Badge>
             ) : (
               <Badge
-                variant="outline"
-                className="gap-1.5 px-2.5 py-0.5 text-xs font-normal border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                variant="destructive"
+                className="gap-1.5 px-2 py-0.5 text-xs font-normal"
               >
-                <AlertCircle className="size-3.5 text-amber-600 dark:text-amber-400" />
+                <AlertCircle strokeWidth={1.75} className="size-3.5" />
                 <span>Caja Cerrada</span>
               </Badge>
             )}

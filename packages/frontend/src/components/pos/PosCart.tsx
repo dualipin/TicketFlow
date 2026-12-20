@@ -202,7 +202,7 @@ export const PosCart: React.FC<PosCartProps> = ({
               {/* Fila 1: Título, SKU y eliminar */}
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-bold text-foreground truncate">
+                  <div className="text-sm font-medium text-foreground truncate">
                     {item.productoNombre}
                   </div>
                   <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
@@ -247,7 +247,7 @@ export const PosCart: React.FC<PosCartProps> = ({
                   >
                     <Minus className="size-4" />
                   </Button>
-                  <span className="w-8 text-center text-sm font-bold text-foreground">
+                  <span className="w-8 text-center text-sm font-medium font-mono tabular-nums text-foreground">
                     {item.cantidad}
                   </span>
                   <Button
@@ -331,7 +331,7 @@ export const PosCart: React.FC<PosCartProps> = ({
 
                 {/* Subtotal del renglón */}
                 <div className="text-right">
-                  <span className="text-xs font-black text-foreground">
+                  <span className="text-xs font-medium font-mono tabular-nums text-foreground">
                     ${(item.precioUnit * item.cantidad).toFixed(2)}
                   </span>
                   {item.isOfferPrice && (

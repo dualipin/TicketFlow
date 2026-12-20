@@ -11,7 +11,7 @@ El proyecto consiste en un sistema integral de Punto de Venta y gestión de tall
 Para resolver los retos de infraestructura sin depender de configuraciones complejas de red (como abrir puertos en módems restrictivos), se seleccionó el siguiente stack:
 
 *   **Backend & Runtime:** **Bun + Hono**. Sustituye a Node.js y Express, ofreciendo un rendimiento ultrarrápido y soporte nativo para TypeScript sin configuraciones complejas.
-*   **Base de Datos:** **SQLite** gestionado a través de **Prisma ORM 8**. Al ser una base de datos de un solo archivo (`ticketflow.db`), es extremadamente rápida en redes locales y trivial de respaldar.
+*   **Base de Datos:** **SQLite** gestionado a través de **Drizzle ORM** (`bun:sqlite`). Al ser una base de datos de un solo archivo (`ticketflow.db`), es extremadamente rápida en redes locales y trivial de respaldar.
 *   **Acceso Remoto:** **Cloudflare Tunnels**. Permite exponer el sistema local a un dominio seguro en internet sin tocar el módem del proveedor de internet (Telmex).
 *   **Notificaciones y Bot:** **whatsapp-web.js** con **Google Gemini 3.5 Flash Lite** para interpretar mensajes y enviar actualizaciones de los tickets.
 *   **Backups:** Automatizados hacia la nube (**Google Drive**) durante la noche, sincronizando tanto la base de datos como las fotografías locales.
@@ -31,7 +31,7 @@ Durante nuestra fase de descubrimiento, establecimos las siguientes reglas opera
 
 ## 4. Modelos de Base de Datos y Justificación
 
-A continuación se detallan las tablas generadas en Prisma, organizadas por módulo.
+A continuación se detallan las tablas definidas en Drizzle (`packages/backend/src/db/schema.ts`), organizadas por módulo.
 
 ### Módulo de Seguridad y Auditoría
 

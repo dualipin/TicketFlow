@@ -1,7 +1,8 @@
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { eq } from "drizzle-orm";
 import { BadRequestError, NotFoundError } from "../../lib/errors.ts";
-import { db } from "../../prisma/db.ts";
+import { Ticket, TicketAdjunto, db } from "../../db/index.ts";
 import {
   ADJUNTO_LIMITS,
   ALLOWED_MIME_TYPES,
@@ -22,12 +23,19 @@ export interface UploadAdjuntoParams {
 
 export const adjuntosService = {
   async listByTicket(ticketId: number) {
-    const ticket = await db.orm.Ticket.where({ id: ticketId }).first();
+    const [ticket] = await db
+      .select({ id: Ticket.id })
+      .from(Ticket)
+      .where(eq(Ticket.id, ticketId))
+      .limit(1);
     if (!ticket) {
       throw new NotFoundError(`Ticket con ID ${ticketId} no encontrado`);
     }
 
-    return await db.orm.TicketAdjunto.where({ ticketId }).all();
+    return await db
+      .select()
+      .from(TicketAdjunto)
+      .where(eq(TicketAdjunto.ticketId, ticketId));
   },
 
   async upload({ file, ticketId, duracionSegundos }: UploadAdjuntoParams) {
@@ -65,12 +73,19 @@ export const adjuntosService = {
 
     // Si ya viene asociado a un ticket existente, verificar cuotas del ticket
     if (ticketId !== undefined) {
-      const ticket = await db.orm.Ticket.where({ id: ticketId }).first();
+      const [ticket] = await db
+        .select({ id: Ticket.id })
+        .from(Ticket)
+        .where(eq(Ticket.id, ticketId))
+        .limit(1);
       if (!ticket) {
         throw new NotFoundError(`Ticket con ID ${ticketId} no encontrado`);
       }
 
-      const existentes = await db.orm.TicketAdjunto.where({ ticketId }).all();
+      const existentes = await db
+        .select()
+        .from(TicketAdjunto)
+        .where(eq(TicketAdjunto.ticketId, ticketId));
       if (tipo === "IMAGEN") {
         const totalImagenes = existentes.filter((a) => a.tipo === "IMAGEN").length;
         if (totalImagenes >= ADJUNTO_LIMITS.MAX_IMAGES_PER_TICKET) {
@@ -92,18 +107,23 @@ export const adjuntosService = {
 
     const relativeUrl = `/uploads/tickets/${uniqueName}`;
 
-    return await db.orm.TicketAdjunto.create({
-      ticketId: ticketId ?? null,
-      tipo: tipo as TipoAdjunto,
-      url: relativeUrl,
-      nombreOriginal: file.name || uniqueName,
-      mimeType: cleanMime,
-      tamanoBytes: file.size,
-      duracionSegundos:
-        duracionSegundos !== undefined && !Number.isNaN(duracionSegundos)
-          ? Math.round(duracionSegundos * 10) / 10
-          : null,
-    });
+    const [created] = await db
+      .insert(TicketAdjunto)
+      .values({
+        ticketId: ticketId ?? null,
+        tipo: tipo as TipoAdjunto,
+        url: relativeUrl,
+        nombreOriginal: file.name || uniqueName,
+        mimeType: cleanMime,
+        tamanoBytes: file.size,
+        duracionSegundos:
+          duracionSegundos !== undefined && !Number.isNaN(duracionSegundos)
+            ? Math.round(duracionSegundos * 10) / 10
+            : null,
+      })
+      .returning();
+
+    return created;
   },
 
   async vincularATicket(ticketId: number, adjuntoIds: number[]) {
@@ -111,9 +131,17 @@ export const adjuntosService = {
 
     const vinculados = [];
     for (const id of adjuntoIds) {
-      const existing = await db.orm.TicketAdjunto.where({ id }).first();
+      const [existing] = await db
+        .select({ id: TicketAdjunto.id })
+        .from(TicketAdjunto)
+        .where(eq(TicketAdjunto.id, id))
+        .limit(1);
       if (existing) {
-        const updated = await db.orm.TicketAdjunto.where({ id }).update({ ticketId });
+        const [updated] = await db
+          .update(TicketAdjunto)
+          .set({ ticketId })
+          .where(eq(TicketAdjunto.id, id))
+          .returning();
         vinculados.push(updated);
       }
     }
@@ -121,7 +149,11 @@ export const adjuntosService = {
   },
 
   async remove(id: number) {
-    const existing = await db.orm.TicketAdjunto.where({ id }).first();
+    const [existing] = await db
+      .select()
+      .from(TicketAdjunto)
+      .where(eq(TicketAdjunto.id, id))
+      .limit(1);
     if (!existing) {
       throw new NotFoundError(`Adjunto con ID ${id} no encontrado`);
     }
@@ -134,7 +166,7 @@ export const adjuntosService = {
       });
     }
 
-    await db.orm.TicketAdjunto.where({ id }).delete();
+    await db.delete(TicketAdjunto).where(eq(TicketAdjunto.id, id));
     return { deleted: true, id };
   },
 };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ThinkingOrb } from 'thinking-orbs';
+import { Spinner } from '../ui/spinner.tsx';
 import { cn } from '../../lib/utils.ts';
 
 interface BackgroundRefetchIndicatorProps {
@@ -25,11 +25,11 @@ export const BackgroundRefetchIndicator: React.FC<BackgroundRefetchIndicatorProp
       role="status"
       aria-live="polite"
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-foreground backdrop-blur-xs animate-in fade-in zoom-in-95 duration-200',
+        'inline-flex items-center gap-1.5 rounded-full border border-border bg-popover backdrop-blur-xl px-2.5 py-1 text-xs font-medium text-popover-foreground motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 duration-150',
         className
       )}
     >
-      <ThinkingOrb state="connecting" size={20} aria-hidden="true" />
+      <Spinner className="size-3.5 text-muted-foreground" aria-hidden="true" />
       <span>{label}</span>
     </div>
   );

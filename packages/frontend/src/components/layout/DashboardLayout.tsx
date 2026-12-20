@@ -19,7 +19,7 @@ export const DashboardLayout: React.FC = () => {
           '--header-height': '3.5rem',
         } as React.CSSProperties
       }
-      className="min-h-screen bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary"
+      className="min-h-screen bg-background text-foreground antialiased selection:bg-ring/20 selection:text-foreground"
     >
       {/* 1. Collapsible Inset Sidebar (bundui / shadcn ui kit architecture) */}
       <AppSidebar

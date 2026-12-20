@@ -90,7 +90,7 @@ export const ConfirmarCierreModal: React.FC<ConfirmarCierreModalProps> = ({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
               <Lock className="size-4" />
             </div>
-            <DialogTitle className="text-base font-bold">
+            <DialogTitle className="text-base font-medium tracking-[-0.026em]">
               Confirmar Cierre de Turno #{corteId}
             </DialogTitle>
           </div>
@@ -106,7 +106,7 @@ export const ConfirmarCierreModal: React.FC<ConfirmarCierreModalProps> = ({
               <span className="text-xs text-muted-foreground font-medium">
                 Esperado en Caja
               </span>
-              <span className="font-mono text-sm font-bold text-foreground tabular-nums">
+              <span className="font-mono text-sm font-medium text-foreground tabular-nums">
                 {formatCurrencyMxn(montoEsperado)}
               </span>
             </div>
@@ -115,7 +115,7 @@ export const ConfirmarCierreModal: React.FC<ConfirmarCierreModalProps> = ({
               <span className="text-xs text-muted-foreground font-medium">
                 Físico Contado
               </span>
-              <span className="font-mono text-sm font-bold text-foreground tabular-nums">
+              <span className="font-mono text-sm font-medium text-foreground tabular-nums">
                 {formatCurrencyMxn(montoReal)}
               </span>
             </div>
@@ -125,12 +125,8 @@ export const ConfirmarCierreModal: React.FC<ConfirmarCierreModalProps> = ({
                 Diferencia
               </span>
               <span
-                className={`font-mono text-sm font-bold tabular-nums ${
-                  isCuadrado
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : isSobrante
-                    ? 'text-sky-600 dark:text-sky-400'
-                    : 'text-destructive'
+                className={`font-mono text-sm font-medium tabular-nums ${
+                  diferencia >= 0 ? 'text-foreground' : 'text-destructive'
                 }`}
               >
                 {isSobrante ? `+${formatCurrencyMxn(diferencia)}` : formatCurrencyMxn(diferencia)}
@@ -140,12 +136,12 @@ export const ConfirmarCierreModal: React.FC<ConfirmarCierreModalProps> = ({
 
           {/* Estado de la Banda de Tolerancia */}
           {evalResult.banda === 'CUADRADO_O_TOLERANCIA' && (
-            <Alert className="border-emerald-500/20 bg-emerald-500/5 text-emerald-800 dark:text-emerald-300">
-              <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
-              <AlertTitle className="text-xs font-semibold">
+            <Alert className="border-border bg-card text-foreground">
+              <CheckCircle2 strokeWidth={1.75} className="size-4 text-foreground" />
+              <AlertTitle className="text-xs font-medium">
                 {isCuadrado ? 'Cuadre Exacto de Gaveta' : 'Tolerancia Operativa Aceptable'}
               </AlertTitle>
-              <AlertDescription className="text-xs opacity-90">
+              <AlertDescription className="text-xs text-muted-foreground">
                 {isCuadrado
                   ? 'El monto físico coincide al 100% con las ventas y cobros registrados.'
                   : `La diferencia de ${formatCurrencyMxn(diferencia)} está dentro del margen operativo de cambio (±$20 MXN).`}
@@ -154,12 +150,12 @@ export const ConfirmarCierreModal: React.FC<ConfirmarCierreModalProps> = ({
           )}
 
           {evalResult.banda === 'DESCUADRE_MODERADO' && (
-            <Alert className="border-amber-500/20 bg-amber-500/5 text-amber-900 dark:text-amber-200">
-              <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400" />
-              <AlertTitle className="text-xs font-semibold">
+            <Alert variant="destructive">
+              <AlertTriangle strokeWidth={1.75} className="size-4" />
+              <AlertTitle className="text-xs font-medium">
                 Descuadre Moderado ({formatCurrencyMxn(diferencia)})
               </AlertTitle>
-              <AlertDescription className="text-xs opacity-90">
+              <AlertDescription className="text-xs">
                 Para cerrar este turno es obligatorio documentar una justificación escrita (mínimo 10 caracteres) explicando el motivo de la discrepancia.
               </AlertDescription>
             </Alert>

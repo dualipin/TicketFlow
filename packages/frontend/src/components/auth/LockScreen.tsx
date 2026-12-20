@@ -171,37 +171,31 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onSuccess }) => {
       case 'ADMIN':
         return {
           label: 'Administrador',
-          icon: <Shield className="size-3" />,
-          color: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800',
-          avatarBg: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300 border-amber-300',
+          icon: <Shield strokeWidth={1.75} className="size-3" />,
         };
       case 'TECNICO':
         return {
           label: 'Técnico',
-          icon: <Wrench className="size-3" />,
-          color: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-300 dark:border-sky-800',
-          avatarBg: 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300 border-sky-300',
+          icon: <Wrench strokeWidth={1.75} className="size-3" />,
         };
       case 'MOSTRADOR':
       default:
         return {
           label: 'Mostrador',
-          icon: <Store className="size-3" />,
-          color: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800',
-          avatarBg: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300',
+          icon: <Store strokeWidth={1.75} className="size-3" />,
         };
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-md p-4 animate-in fade-in duration-200">
-      <Card className="my-auto w-full max-w-lg p-6 sm:p-8 rounded-xl border border-border bg-card shadow-none transition-all">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-foreground/20 dark:bg-background/75 backdrop-blur-md p-4 duration-150 motion-safe:animate-in motion-safe:fade-in">
+      <Card className="my-auto w-full max-w-lg p-6 sm:p-8 rounded-xl border border-border bg-popover backdrop-blur-xl shadow-none transition-colors duration-150">
         {/* Header de la Pantalla de Bloqueo */}
         <div className="text-center mb-6">
-          <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Lock className="size-6" />
+          <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-secondary border border-border text-foreground">
+            <Lock strokeWidth={1.75} className="size-5" />
           </div>
-          <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+          <h2 className="text-xl font-medium tracking-[-0.026em] text-foreground">
             {selectedUser ? `Hola, ${selectedUser.nombre}` : 'Estación de Trabajo'}
           </h2>
           <p className="text-sm text-muted-foreground mt-1 font-normal">
@@ -277,10 +271,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onSuccess }) => {
             <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-accent/40 border border-border/60 mb-5">
               <div className="flex items-center gap-2.5 min-w-0">
                 <Avatar
-                  className={cn(
-                    'size-9 rounded-lg flex items-center justify-center font-bold text-xs border shrink-0',
-                    getRoleBadge(selectedUser.rol).avatarBg
-                  )}
+                  className="size-9 rounded-lg flex items-center justify-center font-medium text-xs border border-border bg-secondary text-foreground shrink-0"
                 >
                   <AvatarFallback>{selectedUser.nombre.charAt(0).toUpperCase()}</AvatarFallback>
                 </Avatar>

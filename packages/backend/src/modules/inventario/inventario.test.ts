@@ -2,7 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { Hono } from "hono";
 import { inventarioRoutes } from "./inventario.routes.ts";
 import { AppError } from "../../lib/errors.ts";
-import { db } from "../../prisma/db.ts";
+import { eq } from "drizzle-orm";
+import { Producto, Venta, VentaDetalle, db } from "../../db/index.ts";
 
 const app = new Hono();
 app.onError((err, c) => {
@@ -343,12 +344,15 @@ describe("Inventario Module - Categorías", () => {
     const varId = created.variaciones[0].id;
 
     // Simulate a sale in POS
-    const venta = await db.orm.Venta.create({
-      total: 250,
-      metodoPago: "EFECTIVO",
-      usuarioId: 1,
-    });
-    await db.orm.VentaDetalle.create({
+    const [venta] = await db
+      .insert(Venta)
+      .values({
+        total: 250,
+        metodoPago: "EFECTIVO",
+        usuarioId: 1,
+      })
+      .returning();
+    await db.insert(VentaDetalle).values({
       ventaId: venta.id,
       variacionId: varId,
       cantidad: 1,
@@ -367,7 +371,11 @@ describe("Inventario Module - Categorías", () => {
     expect(delResult.archivado).toBe(true);
 
     // Verify product still exists in db but activo = 0
-    const inDb = await db.orm.Producto.where({ id: created.id }).first();
+    const [inDb] = await db
+      .select()
+      .from(Producto)
+      .where(eq(Producto.id, created.id))
+      .limit(1);
     expect(inDb?.activo).toBe(0);
 
     // Verify it is excluded from default POS / variaciones list

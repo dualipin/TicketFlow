@@ -2,7 +2,7 @@ import { describe, expect, it, beforeAll } from 'bun:test';
 import { Hono } from 'hono';
 import { posRoutes } from './pos.ts';
 import { calcularMontoEfectivoVenta } from './corte-caja.ts';
-import { db } from '../prisma/db.ts';
+import { Usuario, Variacion, db } from '../db/index.ts';
 
 const app = new Hono();
 app.route('/api/pos', posRoutes);
@@ -11,11 +11,11 @@ let sampleVariacionId = 1;
 let sampleUsuarioId = 2;
 
 beforeAll(async () => {
-  const existingVar = await db.orm.Variacion.first();
+  const [existingVar] = await db.select().from(Variacion).limit(1);
   if (existingVar) {
     sampleVariacionId = existingVar.id;
   }
-  const existingUser = await db.orm.Usuario.first();
+  const [existingUser] = await db.select().from(Usuario).limit(1);
   if (existingUser) {
     sampleUsuarioId = existingUser.id;
   }

@@ -509,23 +509,23 @@ export const PosTerminal: React.FC = () => {
     <div className="flex flex-col gap-5 pb-20 lg:pb-0">
       {/* Guardia de Turno de Caja Cerrada */}
       {!isCajaAbierta && (
-        <Alert variant="destructive" className="border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200">
-          <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400" />
+        <Alert variant="destructive">
+          <AlertTriangle strokeWidth={1.75} className="size-4" />
           <div className="flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <AlertTitle className="text-xs font-bold text-amber-900 dark:text-amber-100">
+              <AlertTitle className="text-xs font-medium">
                 Turno de Caja Cerrado
               </AlertTitle>
-              <AlertDescription className="text-xs text-amber-800 dark:text-amber-300">
+              <AlertDescription className="text-xs">
                 Para registrar ventas de mostrador y conciliar dinero en efectivo, debes iniciar un turno de caja activo.
               </AlertDescription>
             </div>
             <Button
               size="sm"
               onClick={() => setIsAbrirCajaOpen(true)}
-              className="shrink-0 text-xs gap-1.5 rounded-full"
+              className="shrink-0 text-xs gap-1.5 rounded-lg"
             >
-              <Lock className="size-3.5" data-icon="inline-start" />
+              <Lock strokeWidth={1.75} className="size-3.5" data-icon="inline-start" />
               <span>Abrir Turno de Caja</span>
             </Button>
           </div>
@@ -534,17 +534,17 @@ export const PosTerminal: React.FC = () => {
 
       {/* Avisos de Éxito / Error */}
       {saleSuccessMessage && (
-        <Alert className="border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300">
-          <CheckCircle2 className="size-4 text-emerald-500" />
-          <AlertTitle className="text-xs font-bold">¡Venta Registrada!</AlertTitle>
+        <Alert className="border-border bg-card text-foreground">
+          <CheckCircle2 strokeWidth={1.75} className="size-4 text-foreground" />
+          <AlertTitle className="text-xs font-medium">¡Venta Registrada!</AlertTitle>
           <AlertDescription className="text-xs">{saleSuccessMessage}</AlertDescription>
         </Alert>
       )}
 
       {saleErrorMessage && (
         <Alert variant="destructive">
-          <AlertTriangle className="size-4" />
-          <AlertTitle className="text-xs font-bold">No se pudo cobrar la venta</AlertTitle>
+          <AlertTriangle strokeWidth={1.75} className="size-4" />
+          <AlertTitle className="text-xs font-medium">No se pudo cobrar la venta</AlertTitle>
           <AlertDescription className="text-xs">{saleErrorMessage}</AlertDescription>
         </Alert>
       )}

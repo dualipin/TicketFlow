@@ -1,5 +1,6 @@
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { db } from "../prisma/db.ts";
+import { CorteCaja, Usuario, db } from "../db/index.ts";
 
 export const corteCajaRoutes = new Hono();
 
@@ -29,12 +30,14 @@ export function calcularMontoEfectivoVenta(venta: {
 
 // GET /api/corte-caja/activo - Obtiene el corte de caja actualmente abierto (si existe)
 corteCajaRoutes.get("/activo", async (c) => {
-  const corte = await db.orm.CorteCaja
-    .where({ estado: "ABIERTO" })
-    .include("usuario")
-    .include("ventas")
-    .include("pagosCobrados")
-    .first();
+  const corte = await db.query.CorteCaja.findFirst({
+    where: { estado: "ABIERTO" },
+    with: {
+      usuario: true,
+      ventas: true,
+      pagosCobrados: true,
+    },
+  });
 
   if (!corte) {
     return c.json({ activo: false, corte: null });
@@ -63,9 +66,16 @@ corteCajaRoutes.get("/activo", async (c) => {
 
 // POST /api/corte-caja/abrir - Abrir nuevo turno / corte de caja
 corteCajaRoutes.post("/abrir", async (c) => {
-  const activo = await db.orm.CorteCaja.where({ estado: "ABIERTO" }).first();
+  const [activo] = await db
+    .select()
+    .from(CorteCaja)
+    .where(eq(CorteCaja.estado, "ABIERTO"))
+    .limit(1);
   if (activo) {
-    return c.json({ error: "Ya existe un corte de caja abierto. Ciérrelo antes de abrir uno nuevo.", corte: activo }, 409);
+    return c.json(
+      { error: "Ya existe un corte de caja abierto. Ciérrelo antes de abrir uno nuevo.", corte: activo },
+      409
+    );
   }
 
   const body = await c.req.json().catch(() => null);
@@ -74,18 +84,25 @@ corteCajaRoutes.post("/abrir", async (c) => {
   }
 
   const usuarioId = Number(body.usuarioId);
-  const usuario = await db.orm.Usuario.where({ id: usuarioId }).first();
+  const [usuario] = await db
+    .select({ id: Usuario.id })
+    .from(Usuario)
+    .where(eq(Usuario.id, usuarioId))
+    .limit(1);
   if (!usuario) return c.json({ error: "Usuario no encontrado" }, 404);
 
   const montoInicial = Math.max(0, Number(body.montoInicial ?? 0));
 
-  const corte = await db.orm.CorteCaja.create({
-    usuarioId,
-    montoInicial,
-    montoCalculado: montoInicial,
-    estado: "ABIERTO",
-    notas: body.notas ? String(body.notas).trim() : null,
-  });
+  const [corte] = await db
+    .insert(CorteCaja)
+    .values({
+      usuarioId,
+      montoInicial,
+      montoCalculado: montoInicial,
+      estado: "ABIERTO",
+      notas: body.notas ? String(body.notas).trim() : null,
+    })
+    .returning();
 
   return c.json(corte, 201);
 });
@@ -95,11 +112,13 @@ corteCajaRoutes.post("/:id/cerrar", async (c) => {
   const id = Number(c.req.param("id"));
   if (Number.isNaN(id)) return c.json({ error: "ID inválido" }, 400);
 
-  const corte = await db.orm.CorteCaja
-    .where({ id })
-    .include("ventas")
-    .include("pagosCobrados")
-    .first();
+  const corte = await db.query.CorteCaja.findFirst({
+    where: { id },
+    with: {
+      ventas: true,
+      pagosCobrados: true,
+    },
+  });
 
   if (!corte) return c.json({ error: "Corte no encontrado" }, 404);
   if (corte.estado === "CERRADO") {
@@ -122,15 +141,18 @@ corteCajaRoutes.post("/:id/cerrar", async (c) => {
   const montoCalculado = corte.montoInicial + ventasEfectivo + pagosEfectivo;
   const diferencia = montoReal - montoCalculado; // Positivo = sobrante, Negativo = faltante
 
-  const now = new Date();
-  const cerrado = await db.orm.CorteCaja.where({ id }).update({
-    estado: "CERRADO",
-    fechaCierre: now,
-    montoCalculado,
-    montoReal,
-    diferencia,
-    notas: body.notas ? String(body.notas).trim() : corte.notas,
-  });
+  const [cerrado] = await db
+    .update(CorteCaja)
+    .set({
+      estado: "CERRADO",
+      fechaCierre: new Date().toISOString(),
+      montoCalculado,
+      montoReal,
+      diferencia,
+      notas: body.notas ? String(body.notas).trim() : corte.notas,
+    })
+    .where(eq(CorteCaja.id, id))
+    .returning();
 
   return c.json({
     mensaje: "Corte de caja cerrado exitosamente",
@@ -142,7 +164,12 @@ corteCajaRoutes.post("/:id/cerrar", async (c) => {
       montoCalculado,
       montoReal,
       diferencia,
-      resultado: diferencia === 0 ? "Cuadrado exacto" : diferencia > 0 ? `Sobrante de $${diferencia.toFixed(2)}` : `Faltante de $${Math.abs(diferencia).toFixed(2)}`,
+      resultado:
+        diferencia === 0
+          ? "Cuadrado exacto"
+          : diferencia > 0
+            ? `Sobrante de $${diferencia.toFixed(2)}`
+            : `Faltante de $${Math.abs(diferencia).toFixed(2)}`,
     },
     corte: cerrado,
   });
@@ -150,11 +177,13 @@ corteCajaRoutes.post("/:id/cerrar", async (c) => {
 
 // GET /api/corte-caja - Historial de cortes
 corteCajaRoutes.get("/", async (c) => {
-  const cortes = await db.orm.CorteCaja
-    .include("usuario")
-    .include("ventas")
-    .include("pagosCobrados")
-    .all();
+  const cortes = await db.query.CorteCaja.findMany({
+    with: {
+      usuario: true,
+      ventas: true,
+      pagosCobrados: true,
+    },
+  });
 
   return c.json(cortes);
 });

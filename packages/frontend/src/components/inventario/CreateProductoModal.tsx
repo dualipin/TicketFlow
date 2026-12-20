@@ -243,7 +243,7 @@ export const CreateProductoModal: React.FC<CreateProductoModalProps> = ({
               {esServicio ? <Wrench className="size-5" /> : <Package className="size-5" />}
             </div>
             <div>
-              <DialogTitle className="text-base font-semibold">
+              <DialogTitle className="text-base font-medium tracking-[-0.026em]">
                 {esServicio ? 'Nuevo Servicio de Taller' : 'Nuevo Producto de Inventario'}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">

@@ -22,19 +22,19 @@ export const PosMobileCartSheet: React.FC<PosMobileCartSheetProps> = ({
   return (
     <>
       {/* Barra Inferior Fija para Móviles y Tabletas (<1024px) */}
-      <div className="fixed bottom-0 inset-x-0 z-30 bg-card/95 backdrop-blur border-t border-border p-3.5 lg:hidden flex items-center justify-between shadow-lg">
+      <div className="fixed bottom-0 inset-x-0 z-30 bg-popover backdrop-blur-xl border-t border-border p-3.5 lg:hidden flex items-center justify-between shadow-none">
         <div className="flex items-center gap-3">
-          <div className="relative flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <ShoppingCart className="size-5" />
+          <div className="relative flex size-10 items-center justify-center rounded-xl bg-secondary border border-border text-foreground">
+            <ShoppingCart strokeWidth={1.75} className="size-5" />
             {totalItemsCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">
+              <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-medium">
                 {totalItemsCount}
               </span>
             )}
           </div>
           <div className="flex flex-col">
             <span className="text-xs text-muted-foreground">Total en Carrito</span>
-            <span className="text-base font-bold text-foreground">
+            <span className="text-base font-medium font-mono tabular-nums text-foreground">
               <NumberFlow value={totalCart} format={{ style: 'currency', currency: 'USD' }} />
             </span>
           </div>
@@ -43,11 +43,11 @@ export const PosMobileCartSheet: React.FC<PosMobileCartSheetProps> = ({
         <Button
           type="button"
           onClick={() => onOpenChange(true)}
-          className="h-10 px-4 text-xs font-bold gap-2 rounded-full"
+          className="h-10 px-4 text-xs font-medium gap-2 rounded-lg"
           aria-label={`Ver carrito y cobrar total de ${totalCart} pesos`}
         >
           <span>{totalItemsCount > 0 ? 'Ver Carrito / Cobrar' : 'Ver Carrito'}</span>
-          <ArrowRight className="size-4" data-icon="inline-end" />
+          <ArrowRight strokeWidth={1.75} className="size-4" data-icon="inline-end" />
         </Button>
       </div>
 
@@ -56,11 +56,11 @@ export const PosMobileCartSheet: React.FC<PosMobileCartSheetProps> = ({
         <SheetContent side="bottom" className="h-[90vh] max-h-[90vh] p-0 flex flex-col rounded-t-2xl">
           <SheetHeader className="p-4 border-b border-border/50 shrink-0">
             <div className="flex items-center justify-between pr-8">
-              <SheetTitle className="text-base font-bold flex items-center gap-2">
-                <ShoppingCart className="size-4 text-primary" />
+              <SheetTitle className="text-base font-medium tracking-[-0.026em] flex items-center gap-2">
+                <ShoppingCart strokeWidth={1.75} className="size-4 text-foreground" />
                 Carrito y Cobro
               </SheetTitle>
-              <div className="text-sm font-semibold text-primary">
+              <div className="text-sm font-medium font-mono tabular-nums text-foreground">
                 <NumberFlow value={totalCart} format={{ style: 'currency', currency: 'USD' }} />
               </div>
             </div>

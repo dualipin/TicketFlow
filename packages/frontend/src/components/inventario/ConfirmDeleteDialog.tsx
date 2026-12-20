@@ -51,7 +51,7 @@ export const ConfirmDeleteDialog: React.FC<ConfirmDeleteDialogProps> = ({
               <AlertTriangle className="size-5" />
             </div>
             <div>
-              <DialogTitle className="text-base font-semibold text-foreground">
+              <DialogTitle className="text-base font-medium tracking-[-0.026em] text-foreground">
                 ¿Eliminar {producto.esServicio ? 'servicio' : 'producto'}?
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground mt-0.5">

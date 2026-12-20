@@ -98,7 +98,7 @@ export const TicketStatusWorkflow: React.FC<TicketStatusWorkflowProps> = ({
           variant="default"
           disabled={isPending}
           onClick={() => handleApplyStatus(effectiveNextStep.nextStatus)}
-          className="h-8 px-2.5 text-xs font-medium rounded-lg gap-1.5 shadow-2xs shrink-0"
+          className="h-8 px-2.5 text-xs font-medium rounded-lg gap-1.5 shadow-none shrink-0"
         >
           {isPending ? (
             <Spinner data-icon="inline-start" />
@@ -132,7 +132,7 @@ export const TicketStatusWorkflow: React.FC<TicketStatusWorkflowProps> = ({
 
           <PopoverContent
             align="end"
-            className="w-52 p-1.5 flex flex-col gap-0.5 rounded-xl shadow-lg border-border bg-card"
+            className="w-52 p-1.5 flex flex-col gap-0.5 rounded-xl border-border bg-popover backdrop-blur-xl shadow-none"
           >
             <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
               Otros estados disponibles

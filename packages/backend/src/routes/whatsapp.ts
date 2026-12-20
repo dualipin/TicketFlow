@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { db } from "../prisma/db.ts";
+import { Cliente, db } from "../db/index.ts";
 
 export const whatsappRoutes = new Hono();
 
@@ -9,7 +9,7 @@ whatsappRoutes.get("/consultar/:telefono", async (c) => {
   const cleanPhone = rawTelefono.replace(/\D/g, "");
 
   // Buscar cliente por coincidencia exacta o terminación de teléfono
-  const clientes = await db.orm.Cliente.all();
+  const clientes = await db.select().from(Cliente);
   const cliente = clientes.find((cl) => {
     const clDigits = cl.telefono.replace(/\D/g, "");
     return (
@@ -27,11 +27,13 @@ whatsappRoutes.get("/consultar/:telefono", async (c) => {
     });
   }
 
-  const tickets = await db.orm.Ticket
-    .where({ clienteId: cliente.id })
-    .include("bitacora")
-    .include("historialPagos")
-    .all();
+  const tickets = await db.query.Ticket.findMany({
+    where: { clienteId: cliente.id },
+    with: {
+      bitacora: true,
+      historialPagos: true,
+    },
+  });
 
   // Regla de Negocio de Architecture.md:
   // La bitácora tiene `esPrivada`. El bot de WhatsApp solo debe exponer las notas públicas (`esPrivada === 0`),

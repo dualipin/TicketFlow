@@ -98,7 +98,7 @@ export const AbrirCajaModal: React.FC<AbrirCajaModalProps> = ({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
               <Landmark className="size-4" />
             </div>
-            <DialogTitle className="text-base font-bold">
+            <DialogTitle className="text-base font-medium tracking-[-0.026em]">
               Abrir Turno de Caja
             </DialogTitle>
           </div>
@@ -122,7 +122,7 @@ export const AbrirCajaModal: React.FC<AbrirCajaModalProps> = ({
                   <History className="size-3" />
                   Cierre previo #{ultimoCorteCerrado.id} ({ultimoCorteCerrado.usuario?.nombre || 'Operador'})
                 </span>
-                <span className="font-mono font-bold text-foreground tabular-nums">
+                <span className="font-mono font-medium text-foreground tabular-nums">
                   {formatCurrencyMxn(ultimoCorteCerrado.montoReal)}
                 </span>
               </div>
@@ -156,7 +156,7 @@ export const AbrirCajaModal: React.FC<AbrirCajaModalProps> = ({
                 onChange={(e) => setMontoInicial(e.target.value)}
                 placeholder="0.00"
                 required
-                className="font-mono text-base md:text-sm font-semibold"
+                className="font-mono text-base md:text-sm font-medium"
                 autoFocus
               />
             </InputGroup>

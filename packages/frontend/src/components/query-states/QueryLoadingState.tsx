@@ -1,5 +1,5 @@
 import React from 'react';
-import { ThinkingOrb } from 'thinking-orbs';
+import { Spinner } from '../ui/spinner.tsx';
 import { Skeleton } from '../ui/skeleton.tsx';
 import { Card, CardHeader, CardContent, CardFooter } from '../ui/card.tsx';
 
@@ -15,13 +15,13 @@ export const QueryLoadingState: React.FC<QueryLoadingStateProps> = ({
   return (
     <div className="w-full flex flex-col gap-4" role="status" aria-live="polite">
       <div className="flex items-center gap-2 text-xs font-normal text-muted-foreground">
-        <ThinkingOrb state="searching" size={20} aria-hidden="true" />
+        <Spinner className="size-3.5 text-muted-foreground" aria-hidden="true" />
         <span>{message}</span>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: count }).map((_, index) => (
-          <Card key={index} className="p-4 rounded-xl border border-border bg-card gap-3">
+          <Card key={index} className="p-4 rounded-xl border border-border bg-card shadow-none gap-3">
             <CardHeader className="p-0 flex-row items-center justify-between pb-3 border-b border-border/40">
               <div className="flex items-center gap-2">
                 <Skeleton className="h-5 w-20 rounded-full" />

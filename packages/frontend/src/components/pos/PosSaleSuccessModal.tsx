@@ -79,49 +79,49 @@ export const PosSaleSuccessModal: React.FC<PosSaleSuccessModalProps> = ({
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
         <DialogContent className="sm:max-w-lg p-6">
           <DialogHeader className="items-center text-center pb-2">
-            <div className="flex size-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 mb-2">
-              <CheckCircle2 className="size-7" />
+            <div className="flex size-12 items-center justify-center rounded-full bg-secondary border border-border text-foreground mb-2">
+              <CheckCircle2 strokeWidth={1.75} className="size-6" />
             </div>
-            <DialogTitle className="text-xl font-bold tracking-tight">
+            <DialogTitle className="text-lg font-medium tracking-[-0.026em]">
               ¡Cobro Registrado!
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground flex items-center justify-center gap-2">
-              <span>Folio: <strong className="text-foreground font-mono">#{ventaId}</strong></span>
+              <span>Folio: <strong className="text-foreground font-mono font-medium">#{ventaId}</strong></span>
               <span>•</span>
               <span>TicketFlow POS</span>
             </DialogDescription>
           </DialogHeader>
 
-          {/* Héroe: Despliegue de Cambio en Números Gigantes */}
+          {/* Héroe: Despliegue de Cambio */}
           {tieneCambio ? (
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-5 text-center flex flex-col items-center justify-center gap-1">
-              <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
+            <div className="rounded-xl border border-border bg-secondary/60 p-5 text-center flex flex-col items-center justify-center gap-1">
+              <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                 Cambio a Entregar al Cliente
               </span>
-              <div className="text-4xl sm:text-5xl font-black font-mono tracking-tight text-emerald-600 dark:text-emerald-400 py-1">
+              <div className="text-3xl font-medium font-mono tabular-nums tracking-[-0.026em] text-foreground py-1">
                 <NumberFlow
                   value={cambio}
                   format={{ style: 'currency', currency: 'USD' }}
                 />
               </div>
               {montoRecibido !== undefined && (
-                <span className="text-xs text-emerald-700/90 dark:text-emerald-300/80">
+                <span className="text-xs text-muted-foreground">
                   Efectivo recibido: ${montoRecibido.toFixed(2)} • Total: ${total.toFixed(2)}
                 </span>
               )}
             </div>
           ) : (
-            <div className="rounded-xl border border-border/80 bg-muted/30 p-4 text-center flex flex-col items-center justify-center gap-0.5">
+            <div className="rounded-xl border border-border bg-muted/40 p-4 text-center flex flex-col items-center justify-center gap-0.5">
               <span className="text-xs text-muted-foreground">
                 Total Pagado ({metodoPago})
               </span>
-              <div className="text-3xl font-extrabold font-mono tracking-tight text-primary">
+              <div className="text-3xl font-medium font-mono tabular-nums tracking-[-0.026em] text-foreground">
                 <NumberFlow
                   value={total}
                   format={{ style: 'currency', currency: 'USD' }}
                 />
               </div>
-              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+              <span className="text-xs text-muted-foreground font-medium">
                 Pago cubierto con exactitud (sin cambio)
               </span>
             </div>
@@ -170,7 +170,7 @@ export const PosSaleSuccessModal: React.FC<PosSaleSuccessModalProps> = ({
                       {item.variacionNombre} • <span className="font-mono">{item.codigo}</span>
                     </span>
                   </div>
-                  <span className="font-mono font-bold text-foreground shrink-0">
+                  <span className="font-mono font-medium tabular-nums text-foreground shrink-0">
                     ${(item.precioUnit * item.cantidad).toFixed(2)}
                   </span>
                 </div>

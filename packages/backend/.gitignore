@@ -17,11 +17,9 @@ dist/
 *.sqlite
 *.sqlite3
 
-# Prisma Composer & Alchemy caches
-/.alchemy
-/.prisma-composer
+# Local caches
 
-# AI agent skills synced via `prisma skills sync` (postinstall)
+# AI agent skills and local plugins
 .agents/
 .claude/
 .cursor/

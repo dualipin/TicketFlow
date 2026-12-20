@@ -58,7 +58,7 @@ packages/backend/src/modules/<modulo>/
   - **No** ejecuta consultas de base de datos ni lógica de negocio directamente en el route handler.
 - **Service (`<modulo>.service.ts`):**
   - Métodos asíncronos puros e independientes del contexto HTTP (`c: Context`).
-  - Ejecuta la persistencia y consultas mediante `db.orm`.
+  - Ejecuta la persistencia y consultas mediante Drizzle ORM (`db` y tablas de `src/db/schema.ts`).
   - Lanza errores tipados de dominio cuando no se cumplen las precondiciones.
 - **Schema (`<modulo>.schema.ts`):**
   - Define contratos con `zod` (`clienteIdParamSchema`, `createClienteSchema`, etc.).
@@ -79,7 +79,7 @@ packages/backend/src/modules/<modulo>/
 
 1. **Fuente Única de Verdad:** Los schemas Zod de backend en `src/modules/<modulo>/<modulo>.schema.ts` definen la forma de los datos.
 2. **Consumo en Frontend:** Los tipos TypeScript para peticiones y respuestas se infieren directamente de estos schemas o se exportan para ser consumidos por los clientes de API y hooks de `@tanstack/react-query`.
-3. **Cero Duplicación:** No crear interfaces manuales que redefinan campos ya modelados en los schemas de Zod o en los modelos de Prisma.
+3. **Cero Duplicación:** No crear interfaces manuales que redefinan campos ya modelados en los schemas de Zod o en el esquema de Drizzle (`src/db/schema.ts`).
 
 ---
 

@@ -135,11 +135,11 @@ export const CorteCajaView: React.FC = () => {
       {/* Header de la sección */}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Coins className="size-6 text-primary" />
+          <h1 className="text-xl font-medium tracking-[-0.026em] text-foreground flex items-center gap-2">
+            <Coins strokeWidth={1.75} className="size-5 text-muted-foreground" />
             Corte de Caja
           </h1>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground max-w-2xl">
             Control de efectivo en gaveta, conciliación de ventas PdV y cobros de taller.
           </p>
         </div>
@@ -157,10 +157,10 @@ export const CorteCajaView: React.FC = () => {
       </div>
 
       {cierreSuccessMsg && (
-        <Alert className="border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300">
-          <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
-          <AlertTitle className="text-xs font-semibold">Cierre Completado</AlertTitle>
-          <AlertDescription className="text-xs">{cierreSuccessMsg}</AlertDescription>
+        <Alert className="border-border bg-card text-foreground">
+          <CheckCircle2 strokeWidth={1.75} className="size-4 text-foreground" />
+          <AlertTitle className="text-xs font-medium">Cierre Completado</AlertTitle>
+          <AlertDescription className="text-xs text-muted-foreground">{cierreSuccessMsg}</AlertDescription>
         </Alert>
       )}
 
@@ -300,12 +300,12 @@ export const CorteCajaView: React.FC = () => {
                     Efectivo Esperado
                   </span>
                   {isBlindCountActive ? (
-                    <span className="text-sm font-bold text-muted-foreground tracking-widest flex items-center gap-1">
-                      <EyeOff className="size-3.5 opacity-60" />
+                    <span className="text-sm font-medium text-muted-foreground tracking-widest flex items-center gap-1">
+                      <EyeOff strokeWidth={1.75} className="size-3.5 opacity-60" />
                       ••••••
                     </span>
                   ) : (
-                    <span className="text-sm font-bold text-foreground font-mono tabular-nums">
+                    <span className="text-sm font-medium text-foreground font-mono tabular-nums">
                       <NumberFlow
                         value={corte.montoCalculado}
                         format={{ style: 'currency', currency: 'MXN' }}
@@ -350,7 +350,7 @@ export const CorteCajaView: React.FC = () => {
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <Lock className="size-5 text-amber-500" />
+              <Lock strokeWidth={1.75} className="size-5 text-destructive" />
             </EmptyMedia>
             <EmptyTitle>No hay un turno de caja abierto</EmptyTitle>
             <EmptyDescription>
@@ -373,8 +373,8 @@ export const CorteCajaView: React.FC = () => {
       {/* Historial de Turnos */}
       <div className="flex flex-col gap-3 pt-6 border-t border-border/50">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-            <History className="size-4 text-primary" />
+          <h2 className="text-sm font-medium tracking-[-0.026em] text-foreground flex items-center gap-1.5">
+            <History strokeWidth={1.75} className="size-4 text-muted-foreground" />
             Historial de Turnos Cerrados
           </h2>
           {cortesHistory && (

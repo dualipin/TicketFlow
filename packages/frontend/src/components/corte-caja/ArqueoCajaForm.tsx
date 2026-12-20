@@ -88,8 +88,8 @@ export const ArqueoCajaForm: React.FC<ArqueoCajaFormProps> = ({
     <Card className="rounded-xl border border-border bg-card">
       <CardHeader className="border-b border-border/50 pb-3">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle className="text-sm font-bold flex items-center gap-1.5">
-            <Coins className="size-4 text-primary" />
+          <CardTitle className="text-sm font-medium tracking-[-0.026em] flex items-center gap-1.5">
+            <Coins strokeWidth={1.75} className="size-4 text-muted-foreground" />
             Conteo Físico en Gaveta
           </CardTitle>
 
@@ -154,7 +154,7 @@ export const ArqueoCajaForm: React.FC<ArqueoCajaFormProps> = ({
                     value={montoRapidoInput}
                     onChange={(e) => setMontoRapidoInput(e.target.value)}
                     placeholder="Total contado en gaveta..."
-                    className="font-mono md:text-sm font-bold"
+                    className="font-mono md:text-sm font-medium"
                     required
                   />
                 </InputGroup>
@@ -168,21 +168,19 @@ export const ArqueoCajaForm: React.FC<ArqueoCajaFormProps> = ({
           {/* Resultado de Verificación */}
           {isVerificado && diferencia !== null && (
             <div
-              className={`flex items-center justify-between rounded-xl border p-3 transition-colors ${
-                diferencia === 0
-                  ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300'
-                  : diferencia > 0
-                  ? 'border-sky-500/20 bg-sky-500/5 text-sky-700 dark:text-sky-300'
-                  : 'border-destructive/20 bg-destructive/5 text-destructive'
+              className={`flex items-center justify-between rounded-xl border p-3 transition-colors duration-150 ${
+                diferencia >= 0
+                  ? 'border-border bg-secondary/50 text-foreground'
+                  : 'border-destructive/25 bg-destructive/5 text-destructive'
               }`}
             >
-              <div className="flex items-center gap-2 text-xs font-semibold">
+              <div className="flex items-center gap-2 text-xs font-medium">
                 {diferencia === 0 ? (
-                  <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+                  <CheckCircle2 strokeWidth={1.75} className="size-4 text-foreground" />
                 ) : diferencia > 0 ? (
-                  <ArrowUpRight className="size-4 text-sky-600 dark:text-sky-400" />
+                  <ArrowUpRight strokeWidth={1.75} className="size-4 text-foreground" />
                 ) : (
-                  <ArrowDownRight className="size-4 text-destructive" />
+                  <ArrowDownRight strokeWidth={1.75} className="size-4 text-destructive" />
                 )}
                 <span>
                   {diferencia === 0

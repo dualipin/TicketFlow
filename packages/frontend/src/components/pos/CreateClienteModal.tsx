@@ -72,7 +72,7 @@ export const CreateClienteModal: React.FC<CreateClienteModalProps> = ({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
               <UserPlus className="size-4" />
             </div>
-            <DialogTitle className="text-base font-bold">
+            <DialogTitle className="text-base font-medium tracking-[-0.026em]">
               Registrar Nuevo Cliente
             </DialogTitle>
           </div>

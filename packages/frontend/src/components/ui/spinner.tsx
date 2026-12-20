@@ -1,13 +1,20 @@
 import { cn } from "cn"
-import { HugeiconsIcon } from "@hugeicons/react"
-import { Loading03Icon } from "@hugeicons/core-free-icons"
+import { Loader2 } from "lucide-react"
 
 function Spinner({
   className,
+  strokeWidth = 1.75,
   ...props
-}: Omit<React.ComponentProps<"svg">, "strokeWidth"> & { strokeWidth?: number }) {
+}: React.ComponentProps<"svg">) {
   return (
-    <HugeiconsIcon icon={Loading03Icon} strokeWidth={2} data-slot="spinner" role="status" aria-label="Loading" className={cn("size-4 animate-spin", className)} {...props} />
+    <Loader2
+      strokeWidth={strokeWidth}
+      data-slot="spinner"
+      role="status"
+      aria-label="Loading"
+      className={cn("size-4 animate-spin", className)}
+      {...props}
+    />
   )
 }
 

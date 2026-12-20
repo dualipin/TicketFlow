@@ -128,7 +128,7 @@ export const HistorialCortesTable: React.FC<HistorialCortesTableProps> = memo(
                         ) : diff > 0 ? (
                           <Badge
                             variant="outline"
-                            className="h-5 border-sky-500/30 bg-sky-500/5 px-1.5 text-xs font-mono font-medium text-sky-700 dark:text-sky-300"
+                            className="h-5 border-border bg-secondary px-1.5 text-xs font-mono font-medium text-foreground"
                           >
                             +{formatCurrencyMxn(diff)}
                           </Badge>

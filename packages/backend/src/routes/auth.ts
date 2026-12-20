@@ -1,5 +1,6 @@
+import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { db } from "../prisma/db.ts";
+import { Usuario, db } from "../db/index.ts";
 
 export const authRoutes = new Hono();
 
@@ -87,7 +88,11 @@ authRoutes.post("/login-pin", async (c) => {
     );
   }
 
-  const user = await db.orm.Usuario.where({ id: usuarioId, activo: 1 }).first();
+  const [user] = await db
+    .select()
+    .from(Usuario)
+    .where(and(eq(Usuario.id, usuarioId), eq(Usuario.activo, 1)))
+    .limit(1);
   if (!user) {
     return c.json({ error: "Usuario no encontrado o inactivo" }, 401);
   }
@@ -113,7 +118,7 @@ authRoutes.post("/login-pin", async (c) => {
   // Auto-upgrade si el PIN antiguo aún estaba en texto plano
   if (!user.pin.startsWith("$argon2")) {
     const hashed = await Bun.password.hash(pinStr);
-    await db.orm.Usuario.where({ id: user.id }).update({ pin: hashed });
+    await db.update(Usuario).set({ pin: hashed }).where(eq(Usuario.id, user.id));
   }
 
   return c.json({
@@ -143,9 +148,19 @@ authRoutes.post("/login-password", async (c) => {
 
   let user = null;
   if (usuarioId && !Number.isNaN(usuarioId)) {
-    user = await db.orm.Usuario.where({ id: usuarioId, activo: 1 }).first();
+    const [found] = await db
+      .select()
+      .from(Usuario)
+      .where(and(eq(Usuario.id, usuarioId), eq(Usuario.activo, 1)))
+      .limit(1);
+    user = found ?? null;
   } else if (nombre) {
-    user = await db.orm.Usuario.where({ nombre, activo: 1 }).first();
+    const [found] = await db
+      .select()
+      .from(Usuario)
+      .where(and(eq(Usuario.nombre, nombre), eq(Usuario.activo, 1)))
+      .limit(1);
+    user = found ?? null;
   }
 
   if (!user) {
@@ -182,7 +197,7 @@ authRoutes.post("/login-password", async (c) => {
   // Auto-upgrade a Argon2 si era texto plano
   if (!user.password.startsWith("$argon2")) {
     const hashed = await Bun.password.hash(passwordStr);
-    await db.orm.Usuario.where({ id: user.id }).update({ password: hashed });
+    await db.update(Usuario).set({ password: hashed }).where(eq(Usuario.id, user.id));
   }
 
   return c.json({
@@ -197,7 +212,7 @@ authRoutes.post("/login-password", async (c) => {
 
 // GET /api/auth/usuarios - Lista de usuarios para pantalla de bloqueo o administración
 authRoutes.get("/usuarios", async (c) => {
-  const usuarios = await db.orm.Usuario.all();
+  const usuarios = await db.select().from(Usuario);
   return c.json(
     usuarios.map((u) => ({
       id: u.id,
@@ -222,16 +237,19 @@ authRoutes.post("/usuarios", async (c) => {
     ? body.rol
     : "TECNICO";
 
-  const pinHash = body.pin ? await Bun.password.hash(String(body.pin).trim()) : undefined;
-  const passwordHash = body.password ? await Bun.password.hash(String(body.password).trim()) : undefined;
+  const pinHash = body.pin ? await Bun.password.hash(String(body.pin).trim()) : null;
+  const passwordHash = body.password ? await Bun.password.hash(String(body.password).trim()) : null;
 
-  const nuevo = await db.orm.Usuario.create({
-    nombre: String(body.nombre).trim(),
-    rol,
-    pin: pinHash,
-    password: passwordHash,
-    activo: 1,
-  });
+  const [nuevo] = await db
+    .insert(Usuario)
+    .values({
+      nombre: String(body.nombre).trim(),
+      rol,
+      pin: pinHash,
+      password: passwordHash,
+      activo: 1,
+    })
+    .returning();
 
   return c.json(
     {
@@ -256,12 +274,16 @@ authRoutes.patch("/usuarios/:id", async (c) => {
   const body = await c.req.json().catch(() => null);
   if (!body) return c.json({ error: "Datos no proporcionados" }, 400);
 
-  const existing = await db.orm.Usuario.where({ id }).first();
+  const [existing] = await db
+    .select()
+    .from(Usuario)
+    .where(eq(Usuario.id, id))
+    .limit(1);
   if (!existing) {
     return c.json({ error: "Usuario no encontrado" }, 404);
   }
 
-  const updateData: Record<string, any> = {};
+  const updateData: Partial<typeof Usuario.$inferInsert> = {};
   if (body.nombre) updateData.nombre = String(body.nombre).trim();
   if (body.rol && ["ADMIN", "TECNICO", "MOSTRADOR"].includes(body.rol)) updateData.rol = body.rol;
   if (body.pin) updateData.pin = await Bun.password.hash(String(body.pin).trim());
@@ -270,7 +292,23 @@ authRoutes.patch("/usuarios/:id", async (c) => {
     updateData.activo = body.activo ? 1 : 0;
   }
 
-  const updated = await db.orm.Usuario.where({ id }).update(updateData);
+  if (Object.keys(updateData).length === 0) {
+    return c.json({
+      id: existing.id,
+      nombre: existing.nombre,
+      rol: existing.rol,
+      activo: Boolean(existing.activo),
+      hasPin: Boolean(existing.pin),
+      hasPassword: Boolean(existing.password),
+    });
+  }
+
+  const [updated] = await db
+    .update(Usuario)
+    .set(updateData)
+    .where(eq(Usuario.id, id))
+    .returning();
+
   return c.json({
     id: updated.id,
     nombre: updated.nombre,

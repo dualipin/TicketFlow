@@ -1,5 +1,6 @@
+import { eq } from "drizzle-orm";
 import { ConflictError, NotFoundError } from "../../lib/errors.ts";
-import { db } from "../../prisma/db.ts";
+import { Cliente, db } from "../../db/index.ts";
 import type { CreateClienteInput, SearchClientesQuery, UpdateClienteInput } from "./clientes.schema.ts";
 
 export const clientesService = {
@@ -7,11 +8,15 @@ export const clientesService = {
     const { q, telefono } = query;
 
     if (telefono) {
-      const cliente = await db.orm.Cliente.where({ telefono }).first();
+      const [cliente] = await db
+        .select()
+        .from(Cliente)
+        .where(eq(Cliente.telefono, telefono))
+        .limit(1);
       return cliente ? [cliente] : [];
     }
 
-    const clientes = await db.orm.Cliente.all();
+    const clientes = await db.select().from(Cliente);
     if (!q) {
       return clientes;
     }
@@ -25,10 +30,13 @@ export const clientesService = {
   },
 
   async getById(id: number) {
-    const cliente = await db.orm.Cliente.where({ id })
-      .include("tickets")
-      .include("ventas")
-      .first();
+    const cliente = await db.query.Cliente.findFirst({
+      where: { id },
+      with: {
+        tickets: true,
+        ventas: true,
+      },
+    });
 
     if (!cliente) {
       throw new NotFoundError(`Cliente con ID ${id} no encontrado`);
@@ -38,34 +46,51 @@ export const clientesService = {
   },
 
   async create(input: CreateClienteInput) {
-    const existing = await db.orm.Cliente.where({ telefono: input.telefono }).first();
+    const [existing] = await db
+      .select()
+      .from(Cliente)
+      .where(eq(Cliente.telefono, input.telefono))
+      .limit(1);
     if (existing) {
       throw new ConflictError("Ya existe un cliente registrado con este número telefónico", {
         clienteId: existing.id,
       });
     }
 
-    return await db.orm.Cliente.create({
-      nombre: input.nombre,
-      telefono: input.telefono,
-      notas: input.notas ?? null,
-    });
+    const [created] = await db
+      .insert(Cliente)
+      .values({
+        nombre: input.nombre,
+        telefono: input.telefono,
+        notas: input.notas ?? null,
+      })
+      .returning();
+
+    return created;
   },
 
   async update(id: number, input: UpdateClienteInput) {
-    const existing = await db.orm.Cliente.where({ id }).first();
+    const [existing] = await db
+      .select()
+      .from(Cliente)
+      .where(eq(Cliente.id, id))
+      .limit(1);
     if (!existing) {
       throw new NotFoundError(`Cliente con ID ${id} no encontrado`);
     }
 
-    const updateData: Record<string, unknown> = {};
+    const updateData: Partial<typeof Cliente.$inferInsert> = {};
 
     if (input.nombre !== undefined) {
       updateData.nombre = input.nombre;
     }
 
     if (input.telefono !== undefined && input.telefono !== existing.telefono) {
-      const duplicate = await db.orm.Cliente.where({ telefono: input.telefono }).first();
+      const [duplicate] = await db
+        .select()
+        .from(Cliente)
+        .where(eq(Cliente.telefono, input.telefono))
+        .limit(1);
       if (duplicate) {
         throw new ConflictError("El teléfono ya pertenece a otro cliente", {
           clienteId: duplicate.id,
@@ -78,6 +103,16 @@ export const clientesService = {
       updateData.notas = input.notas ?? null;
     }
 
-    return await db.orm.Cliente.where({ id }).update(updateData);
+    if (Object.keys(updateData).length === 0) {
+      return existing;
+    }
+
+    const [updated] = await db
+      .update(Cliente)
+      .set(updateData)
+      .where(eq(Cliente.id, id))
+      .returning();
+
+    return updated;
   },
 };

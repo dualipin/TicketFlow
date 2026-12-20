@@ -72,7 +72,7 @@ export const VentaDetailDrawer: React.FC<VentaDetailDrawerProps> = ({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
               <Receipt className="size-4" />
             </div>
-            <SheetTitle className="text-base font-bold">
+            <SheetTitle className="text-base font-medium tracking-[-0.026em]">
               Detalle de Venta #{ventaId}
             </SheetTitle>
           </div>
@@ -145,7 +145,7 @@ export const VentaDetailDrawer: React.FC<VentaDetailDrawerProps> = ({
 
             {/* Lista de productos / artículos */}
             <div className="flex flex-col gap-2">
-              <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+              <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                 <Package className="size-3.5 text-primary" />
                 Artículos Vendidos ({venta.detalles?.length || 0})
               </span>
@@ -174,7 +174,7 @@ export const VentaDetailDrawer: React.FC<VentaDetailDrawerProps> = ({
                         </div>
 
                         <div className="text-right shrink-0">
-                          <div className="font-bold text-foreground">
+                          <div className="font-medium font-mono tabular-nums text-foreground">
                             ${d.subtotal.toFixed(2)}
                           </div>
                           <div className="text-xs text-muted-foreground">

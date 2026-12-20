@@ -14,6 +14,6 @@ export default defineConfig({
   deps: {
     onlyBundle: false,
     alwaysBundle: (id) =>
-      !isBuiltin(id),
+      !isBuiltin(id) && !id.startsWith("bun:"),
   },
 });

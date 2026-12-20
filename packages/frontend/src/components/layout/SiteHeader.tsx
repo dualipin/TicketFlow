@@ -8,7 +8,6 @@ import { SidebarTrigger } from '../ui/sidebar.tsx';
 import { Separator } from '../ui/separator.tsx';
 import { Button } from '../ui/button.tsx';
 import {
-  CheckCircle2,
   AlertCircle,
   Lock,
   Wrench,
@@ -27,7 +26,7 @@ interface SiteHeaderProps {
 
 const titles: Record<
   string,
-  { title: string; subtitle: string; icon: React.ComponentType<{ className?: string }> }
+  { title: string; subtitle: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }
 > = {
   '/taller': {
     title: 'Taller & Órdenes',
@@ -75,7 +74,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenAbrirCaja }) => {
   const Icon = currentMeta.icon;
 
   return (
-    <header className="sticky rounded-t-xl top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/95 backdrop-blur-md px-3 sm:px-4 transition-[width,height] ease-linear select-none">
+    <header className="sticky rounded-t-xl top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-popover backdrop-blur-xl px-3 sm:px-4 transition-[width,height] ease-linear select-none">
       <div className="flex w-full min-w-0 items-center justify-between gap-2">
         {/* Left Side: Sidebar trigger & Title */}
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
@@ -87,8 +86,8 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenAbrirCaja }) => {
 
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <Icon className="size-4.5 text-muted-foreground hidden sm:inline-block shrink-0" />
-              <h1 className="truncate text-sm sm:text-base font-semibold tracking-tight text-foreground">
+              <Icon strokeWidth={1.75} className="size-4 text-muted-foreground hidden sm:inline-block shrink-0" />
+              <h1 className="truncate text-sm sm:text-base font-medium tracking-[-0.026em] text-foreground">
                 {currentMeta.title}
               </h1>
             </div>
@@ -99,19 +98,19 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenAbrirCaja }) => {
         </div>
 
         {/* Right Side: Turno status & User quick actions */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           {/* Turno Activo Pill */}
           {isCajaAbierta && corte ? (
             <NavLink
               to="/corte-caja"
-              className="flex min-h-8 items-center gap-1.5 sm:gap-2 px-2.5 py-1 rounded-full bg-secondary border border-border text-foreground hover:border-foreground/30 text-xs transition-colors"
+              className="flex min-h-8 items-center gap-1.5 sm:gap-2 px-2.5 py-1 rounded-lg bg-secondary border border-border text-foreground hover:bg-accent text-xs transition-colors duration-150"
               title="Ir al arqueo de caja"
             >
-              <CheckCircle2 className="size-3.5 text-[#59d499] shrink-0" />
+              <span className="size-1.5 rounded-full bg-chart-1 shrink-0" />
               <span className="text-muted-foreground text-xs hidden sm:inline">
                 Turno #{corte.id}
               </span>
-              <span className="font-semibold text-foreground text-xs font-mono tabular-nums">
+              <span className="font-medium text-foreground text-xs font-mono tabular-nums">
                 <NumberFlow
                   value={corte.montoCalculado}
                   format={{ style: 'currency', currency: 'USD' }}
@@ -123,9 +122,9 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenAbrirCaja }) => {
               variant="outline"
               size="sm"
               onClick={onOpenAbrirCaja}
-              className="gap-1.5 text-xs rounded-full border-border hover:border-foreground/30"
+              className="gap-1.5 text-xs rounded-lg border-border"
             >
-              <AlertCircle className="text-[#ffc533]" data-icon="inline-start" />
+              <AlertCircle strokeWidth={1.75} className="size-3.5 text-destructive" data-icon="inline-start" />
               <span>Abrir Turno</span>
             </Button>
           )}
@@ -135,7 +134,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenAbrirCaja }) => {
             variant="ghost"
             size="icon-sm"
             onClick={cycleTheme}
-            className="text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg"
+            className="text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg transition-colors duration-150"
             title={
               theme === 'dark'
                 ? 'Tema: Oscuro (clic para cambiar a Claro)'
@@ -146,11 +145,11 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenAbrirCaja }) => {
             aria-label="Cambiar tema de la interfaz"
           >
             {theme === 'dark' ? (
-              <Moon />
+              <Moon strokeWidth={1.75} className="size-4" />
             ) : theme === 'light' ? (
-              <Sun />
+              <Sun strokeWidth={1.75} className="size-4" />
             ) : (
-              <Monitor />
+              <Monitor strokeWidth={1.75} className="size-4" />
             )}
           </Button>
 
@@ -160,11 +159,11 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenAbrirCaja }) => {
               variant="ghost"
               size="sm"
               onClick={lock}
-              className="text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg w-8 px-0 has-data-[icon=inline-start]:pl-0 sm:w-auto sm:px-2.5 sm:has-data-[icon=inline-start]:pl-2 gap-1.5 text-xs"
+              className="text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg w-8 px-0 has-data-[icon=inline-start]:pl-0 sm:w-auto sm:px-2.5 sm:has-data-[icon=inline-start]:pl-2 gap-1.5 text-xs transition-colors duration-150"
               title="Bloquear pantalla o cambiar operador"
               aria-label="Bloquear pantalla o cambiar operador"
             >
-              <Lock data-icon="inline-start" />
+              <Lock strokeWidth={1.75} className="size-3.5" data-icon="inline-start" />
               <span className="hidden sm:inline">Bloquear</span>
             </Button>
           ) : (
@@ -172,11 +171,11 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenAbrirCaja }) => {
               variant="default"
               size="sm"
               onClick={() => setIsLocked(true)}
-              className="w-8 px-0 has-data-[icon=inline-start]:pl-0 sm:w-auto sm:px-3 sm:has-data-[icon=inline-start]:pl-2 text-xs rounded-full"
+              className="w-8 px-0 has-data-[icon=inline-start]:pl-0 sm:w-auto sm:px-3 sm:has-data-[icon=inline-start]:pl-2 text-xs rounded-lg"
               title="Identificarse"
               aria-label="Identificarse"
             >
-              <Lock data-icon="inline-start" />
+              <Lock strokeWidth={1.75} className="size-3.5" data-icon="inline-start" />
               <span className="hidden sm:inline">Identificarse</span>
             </Button>
           )}

@@ -23,43 +23,43 @@ const statusConfig: Record<
     label: string;
     variant: 'default' | 'secondary' | 'destructive' | 'outline';
     className: string;
-    icon: React.ComponentType<{ className?: string }>;
+    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   }
 > = {
   RECIBIDO: {
     label: 'Recibido',
     variant: 'outline',
-    className: 'border-border/80 bg-card text-foreground',
+    className: 'border-border bg-card text-foreground',
     icon: Inbox,
   },
   DIAGNOSTICO: {
     label: 'En Diagnóstico',
     variant: 'secondary',
-    className: 'border-border/60 bg-muted/70 text-muted-foreground',
+    className: 'border-border bg-muted text-muted-foreground',
     icon: Search,
   },
   EN_REPARACION: {
     label: 'En Reparación',
     variant: 'outline',
-    className: 'border-primary/25 bg-primary/10 text-primary',
+    className: 'border-ring/35 bg-ring/10 text-foreground [&_svg]:text-ring',
     icon: Wrench,
   },
   LISTO: {
     label: 'Listo p/ Entrega',
-    variant: 'outline',
-    className: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+    variant: 'default',
+    className: 'bg-primary text-primary-foreground border-transparent',
     icon: CheckCircle,
   },
   ENTREGADO: {
     label: 'Entregado',
     variant: 'secondary',
-    className: 'border-border/40 bg-muted/50 text-muted-foreground',
+    className: 'border-border/60 bg-muted/60 text-muted-foreground',
     icon: Truck,
   },
   CANCELADO: {
     label: 'Cancelado',
     variant: 'destructive',
-    className: 'bg-destructive/10 text-destructive border-destructive/20',
+    className: 'bg-destructive/10 text-destructive border-destructive/25',
     icon: XCircle,
   },
 };

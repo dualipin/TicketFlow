@@ -1,5 +1,14 @@
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { db } from "../prisma/db.ts";
+import {
+  Cliente,
+  CorteCaja,
+  Usuario,
+  Variacion,
+  Venta,
+  VentaDetalle,
+  db,
+} from "../db/index.ts";
 
 export const posRoutes = new Hono();
 
@@ -11,18 +20,31 @@ posRoutes.post("/ventas", async (c) => {
   }
 
   const usuarioId = Number(body.usuarioId);
-  const usuario = await db.orm.Usuario.where({ id: usuarioId }).first();
+  const [usuario] = await db
+    .select({ id: Usuario.id })
+    .from(Usuario)
+    .where(eq(Usuario.id, usuarioId))
+    .limit(1);
   if (!usuario) return c.json({ error: "Usuario cobrador no encontrado" }, 404);
 
-  const activeCorte = await db.orm.CorteCaja.where({ estado: "ABIERTO" }).first();
+  const [activeCorte] = await db
+    .select({ id: CorteCaja.id })
+    .from(CorteCaja)
+    .where(eq(CorteCaja.estado, "ABIERTO"))
+    .limit(1);
 
-  const metodoPago = body.metodoPago && ["EFECTIVO", "TARJETA", "TRANSFERENCIA", "MIXTO"].includes(body.metodoPago)
-    ? body.metodoPago
-    : "EFECTIVO";
+  const metodoPago =
+    body.metodoPago && ["EFECTIVO", "TARJETA", "TRANSFERENCIA", "MIXTO"].includes(body.metodoPago)
+      ? body.metodoPago
+      : "EFECTIVO";
 
   let clienteId: number | null = null;
   if (body.clienteId) {
-    const cl = await db.orm.Cliente.where({ id: Number(body.clienteId) }).first();
+    const [cl] = await db
+      .select({ id: Cliente.id })
+      .from(Cliente)
+      .where(eq(Cliente.id, Number(body.clienteId)))
+      .limit(1);
     if (cl) clienteId = cl.id;
   }
 
@@ -41,7 +63,10 @@ posRoutes.post("/ventas", async (c) => {
     const variacionId = Number(item.variacionId);
     const cantidad = Math.max(1, Math.floor(Number(item.cantidad || 1)));
 
-    const variacion = await db.orm.Variacion.where({ id: variacionId }).include("producto").first();
+    const variacion = await db.query.Variacion.findFirst({
+      where: { id: variacionId },
+      with: { producto: true },
+    });
     if (!variacion) {
       return c.json({ error: `La variación con ID ${variacionId} no existe` }, 404);
     }
@@ -99,45 +124,52 @@ posRoutes.post("/ventas", async (c) => {
     notasFinales = notasFinales ? `${tagMixto} ${notasFinales}` : tagMixto;
   }
 
-  // Transacción: crear venta, crear detalles y descontar inventario de físicos
-  const nuevaVenta = await db.transaction(async (tx) => {
-    const venta = await tx.orm.Venta.create({
-      corteCajaId: activeCorte ? activeCorte.id : null,
-      clienteId,
-      usuarioId,
-      total: totalCalculado,
-      metodoPago,
-      notas: notasFinales,
-    });
+  // Transacción síncrona (bun:sqlite): crear venta, detalles y descontar inventario de físicos
+  const nuevaVenta = db.transaction((tx) => {
+    const venta = tx
+      .insert(Venta)
+      .values({
+        corteCajaId: activeCorte ? activeCorte.id : null,
+        clienteId,
+        usuarioId,
+        total: totalCalculado,
+        metodoPago,
+        notas: notasFinales,
+      })
+      .returning()
+      .get();
 
-    const detalles = [];
     for (const item of itemsProcesados) {
-      const detalle = await tx.orm.VentaDetalle.create({
-        ventaId: venta.id,
-        variacionId: item.variacionId,
-        cantidad: item.cantidad,
-        precioUnit: item.precioUnit,
-        subtotal: item.subtotal,
-      });
-      detalles.push(detalle);
+      tx.insert(VentaDetalle)
+        .values({
+          ventaId: venta.id,
+          variacionId: item.variacionId,
+          cantidad: item.cantidad,
+          precioUnit: item.precioUnit,
+          subtotal: item.subtotal,
+        })
+        .run();
 
       // Descontar inventario solo si es producto físico (esServicio === false)
       if (!item.esServicio) {
-        await tx.orm.Variacion.where({ id: item.variacionId }).update({
-          stock: item.stockActual - item.cantidad,
-        });
+        tx.update(Variacion)
+          .set({ stock: item.stockActual - item.cantidad })
+          .where(eq(Variacion.id, item.variacionId))
+          .run();
       }
     }
 
     return venta;
   });
 
-  const fullVenta = await db.orm.Venta
-    .where({ id: nuevaVenta.id })
-    .include("detalles")
-    .include("cliente")
-    .include("usuario")
-    .first();
+  const fullVenta = await db.query.Venta.findFirst({
+    where: { id: nuevaVenta.id },
+    with: {
+      detalles: true,
+      cliente: true,
+      usuario: true,
+    },
+  });
 
   return c.json(
     {
@@ -153,11 +185,13 @@ posRoutes.get("/ventas", async (c) => {
   const corteCajaId = c.req.query("corteCajaId");
   const usuarioId = c.req.query("usuarioId");
 
-  const ventas = await db.orm.Venta
-    .include("detalles")
-    .include("cliente")
-    .include("usuario")
-    .all();
+  const ventas = await db.query.Venta.findMany({
+    with: {
+      detalles: true,
+      cliente: true,
+      usuario: true,
+    },
+  });
 
   let filtered = ventas;
   if (corteCajaId) {
@@ -180,27 +214,24 @@ posRoutes.get("/ventas/:id", async (c) => {
   const id = Number(c.req.param("id"));
   if (Number.isNaN(id)) return c.json({ error: "ID inválido" }, 400);
 
-  const venta = await db.orm.Venta
-    .where({ id })
-    .include("detalles")
-    .include("cliente")
-    .include("usuario")
-    .first();
+  const venta = await db.query.Venta.findFirst({
+    where: { id },
+    with: {
+      detalles: {
+        with: {
+          variacion: {
+            with: {
+              producto: true,
+            },
+          },
+        },
+      },
+      cliente: true,
+      usuario: true,
+    },
+  });
 
   if (!venta) return c.json({ error: "Venta no encontrada" }, 404);
 
-  // Cargar información de variaciones y productos para cada detalle
-  const detallesConProducto = [];
-  for (const d of venta.detalles) {
-    const variacion = await db.orm.Variacion.where({ id: d.variacionId }).include("producto").first();
-    detallesConProducto.push({
-      ...d,
-      variacion,
-    });
-  }
-
-  return c.json({
-    ...venta,
-    detalles: detallesConProducto,
-  });
+  return c.json(venta);
 });

@@ -77,7 +77,7 @@ export const CatalogItemCard = memo(function CatalogItemCard({
       </div>
 
       <div className="mt-3 pt-2.5 border-t border-border/40 flex items-center justify-between">
-        <span className="text-base font-black text-foreground">
+        <span className="text-base font-medium font-mono tabular-nums text-foreground">
           ${variacion.precioBase.toFixed(2)}
         </span>
         <div className="size-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center opacity-80 group-hover:opacity-100 group-hover:bg-primary group-hover:text-primary-foreground transition-all">

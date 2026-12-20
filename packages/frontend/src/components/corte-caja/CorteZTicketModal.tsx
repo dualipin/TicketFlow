@@ -59,7 +59,7 @@ export const CorteZTicketModal: React.FC<CorteZTicketModalProps> = ({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
               <Receipt className="size-4" />
             </div>
-            <DialogTitle className="text-base font-bold">
+            <DialogTitle className="text-base font-medium tracking-[-0.026em]">
               Comprobante de Corte Z
             </DialogTitle>
           </div>
@@ -75,9 +75,9 @@ export const CorteZTicketModal: React.FC<CorteZTicketModalProps> = ({
         >
           {/* Encabezado */}
           <div className="text-center">
-            <h2 className="text-sm font-bold tracking-tight uppercase">TicketFlow POS & Taller</h2>
+            <h2 className="text-sm font-medium tracking-tight uppercase">TicketFlow POS & Taller</h2>
             <p className="text-xs text-muted-foreground">Control de Turnos y Efectivo</p>
-            <p className="mt-1 text-xs font-bold uppercase tracking-wider">
+            <p className="mt-1 text-xs font-medium uppercase tracking-wider">
               --- CORTE Z #{corte.id} ---
             </p>
           </div>
@@ -88,7 +88,7 @@ export const CorteZTicketModal: React.FC<CorteZTicketModalProps> = ({
           <div className="flex flex-col gap-1 text-xs">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Responsable:</span>
-              <span className="font-bold">{corte.usuario?.nombre || `Usuario #${corte.usuarioId}`}</span>
+              <span className="font-medium">{corte.usuario?.nombre || `Usuario #${corte.usuarioId}`}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Apertura:</span>
@@ -125,25 +125,21 @@ export const CorteZTicketModal: React.FC<CorteZTicketModalProps> = ({
 
             <Separator className="my-0.5" />
 
-            <div className="flex justify-between font-bold">
+            <div className="flex justify-between font-medium">
               <span>(=) Total Esperado:</span>
               <span>{formatCurrencyMxn(corte.montoCalculado)}</span>
             </div>
 
-            <div className="flex justify-between font-bold">
+            <div className="flex justify-between font-medium">
               <span>(✓) Físico Contado:</span>
               <span>{corte.montoReal !== null ? formatCurrencyMxn(corte.montoReal) : '-'}</span>
             </div>
 
-            <div className="flex justify-between items-center pt-1 font-bold">
+            <div className="flex justify-between items-center pt-1 font-medium">
               <span>Diferencia:</span>
               <span
                 className={
-                  isCuadrado
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : isSobrante
-                    ? 'text-sky-600 dark:text-sky-400'
-                    : 'text-destructive'
+                  diferencia >= 0 ? 'text-foreground' : 'text-destructive'
                 }
               >
                 {isCuadrado
@@ -165,7 +161,7 @@ export const CorteZTicketModal: React.FC<CorteZTicketModalProps> = ({
           {/* Notas */}
           {corte.notas && (
             <div className="rounded-lg border border-border/60 bg-muted/20 p-2 text-xs">
-              <span className="font-bold text-foreground">Notas:</span> {corte.notas}
+              <span className="font-medium text-foreground">Notas:</span> {corte.notas}
             </div>
           )}
 

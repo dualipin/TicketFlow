@@ -123,7 +123,7 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleCloseWithCleanup()}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-hidden flex flex-col p-6">
         <DialogHeader>
-          <DialogTitle className="text-base font-semibold tracking-tight text-balance">
+          <DialogTitle className="text-base font-medium tracking-[-0.026em] text-balance">
             Nuevo Ticket de Taller
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground text-pretty">

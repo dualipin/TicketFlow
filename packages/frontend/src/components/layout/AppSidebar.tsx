@@ -1,6 +1,5 @@
 import React from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
-import { MetalFx } from 'metal-fx';
 import { useAuth } from '../../lib/auth-context.tsx';
 import { useCorteActivo } from '../../queries/corte-caja/queries.ts';
 import { useTickets } from '../../queries/tickets/queries.ts';
@@ -18,6 +17,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
   SidebarSeparator,
+  useSidebar,
 } from '../ui/sidebar.tsx';
 import { Avatar, AvatarFallback } from '../ui/avatar.tsx';
 import { Button } from '../ui/button.tsx';
@@ -47,7 +47,14 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const { isMobile, setOpenMobile } = useSidebar();
   const { currentUser, lock, setIsLocked } = useAuth();
+
+  React.useEffect(() => {
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+  }, [location.pathname, isMobile, setOpenMobile]);
   const { data: corteData } = useCorteActivo();
   const { data: tickets = [] } = useTickets();
 
@@ -59,12 +66,12 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   const getRoleIcon = (rol?: string) => {
     switch (rol) {
       case 'ADMIN':
-        return <Shield className="size-3 text-amber-500" />;
+        return <Shield strokeWidth={1.75} className="size-3 text-muted-foreground" />;
       case 'TECNICO':
-        return <Wrench className="size-3 text-primary" />;
+        return <Wrench strokeWidth={1.75} className="size-3 text-muted-foreground" />;
       case 'MOSTRADOR':
       default:
-        return <Store className="size-3 text-emerald-500" />;
+        return <Store strokeWidth={1.75} className="size-3 text-muted-foreground" />;
     }
   };
 
@@ -106,17 +113,13 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   return (
     <Sidebar collapsible="icon" {...props}>
       {/* 1. Header con Brand Mark */}
-      <SidebarHeader className="flex-row items-center">
-        <MetalFx preset='silver' variant='circle' disableGlow>
-          <div className="size-7 rounded-md bg-secondary border border-border flex items-center justify-center shrink-0">
-            <Layers className="size-4 text-[#ff6161]" />
-          </div>
-        </MetalFx>
-        <div className="flex flex-col gap-0.5 leading-none">
-          <span className="font-semibold tracking-tight text-foreground">
-            TicketFlow
-          </span>
+      <SidebarHeader className="flex-row items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
+        <div className="size-7 rounded-lg bg-secondary border border-border flex items-center justify-center shrink-0">
+          <Layers strokeWidth={1.75} className="size-4 text-foreground" />
         </div>
+        <span className="font-medium tracking-[-0.026em] text-foreground truncate group-data-[collapsible=icon]:hidden">
+          TicketFlow
+        </span>
       </SidebarHeader>
 
       <SidebarSeparator />
@@ -138,16 +141,16 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                 return (
                   <SidebarMenuItem key={item.url}>
                     <SidebarMenuButton
-                      tooltip={item.title}
+                      tooltip={item.badge ? `${item.title} (${item.badge})` : item.title}
                       isActive={isActive}
                       render={<NavLink to={item.url} />}
                     >
-                      <Icon className="size-4 shrink-0" />
+                      <Icon strokeWidth={1.75} className="size-4 shrink-0" />
                       <span>{item.title}</span>
-                      {item.badge && (
-                        <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>
-                      )}
                     </SidebarMenuButton>
+                    {item.badge && (
+                      <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>
+                    )}
                   </SidebarMenuItem>
                 );
               })}
@@ -155,8 +158,10 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
           </SidebarGroupContent>
         </SidebarGroup>
 
+        <SidebarSeparator className="hidden group-data-[collapsible=icon]:block" />
+
         {/* Quick Actions Group */}
-        <SidebarGroup className="mt-2">
+        <SidebarGroup className="mt-2 group-data-[collapsible=icon]:mt-0">
           <SidebarGroupLabel>Acciones Rápidas</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
@@ -165,9 +170,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   <SidebarMenuButton
                     tooltip="Nuevo Folio de Taller"
                     onClick={onOpenCreateTicket}
-                    className="hover:bg-primary/10 hover:text-primary transition-colors"
+                    className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors duration-150"
                   >
-                    <Plus className="size-4 text-primary shrink-0" />
+                    <Plus strokeWidth={1.75} className="size-4 text-foreground shrink-0" />
                     <span>Nuevo Ticket</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -178,9 +183,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   <SidebarMenuButton
                     tooltip="Ver Arqueo de Turno"
                     onClick={() => navigate('/corte-caja')}
-                    className="hover:bg-emerald-500/10 hover:text-emerald-400 transition-colors"
+                    className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors duration-150"
                   >
-                    <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
+                    <CheckCircle2 strokeWidth={1.75} className="size-4 text-foreground shrink-0" />
                     <span>Turno #{corteData?.corte?.id} Abierto</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -189,9 +194,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   <SidebarMenuButton
                     tooltip="Iniciar Turno de Caja"
                     onClick={onOpenAbrirCaja ? onOpenAbrirCaja : () => navigate('/corte-caja')}
-                    className="hover:bg-amber-500/10 hover:text-amber-400 transition-colors"
+                    className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors duration-150"
                   >
-                    <AlertCircle className="size-4 text-amber-400 shrink-0" />
+                    <AlertCircle strokeWidth={1.75} className="size-4 text-destructive shrink-0" />
                     <span>Abrir Turno de Caja</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -208,41 +213,55 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         <SidebarMenu>
           <SidebarMenuItem>
             {currentUser ? (
-              <div className="flex items-center gap-2 p-1.5 rounded-lg bg-secondary/60 border border-border/80 group-data-[collapsible=icon]:p-1 group-data-[collapsible=icon]:justify-center">
-                <Avatar className="size-7 rounded-full bg-[#ff6161] text-xs text-white shrink-0">
-                  <AvatarFallback>
-                    {currentUser.nombre.charAt(0).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex flex-col min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-sm font-medium text-foreground">
-                      {currentUser.nombre}
+              <>
+                <div className="flex items-center gap-2 p-1.5 rounded-lg bg-secondary/60 border border-border group-data-[collapsible=icon]:hidden">
+                  <Avatar className="size-7 rounded-full bg-secondary border border-border text-xs font-medium text-foreground shrink-0">
+                    <AvatarFallback>
+                      {currentUser.nombre.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex flex-col min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-sm font-medium text-foreground">
+                        {currentUser.nombre}
+                      </span>
+                      {getRoleIcon(currentUser.rol)}
+                    </div>
+                    <span className="text-xs text-muted-foreground truncate">
+                      Rol: {currentUser.rol}
                     </span>
-                    {getRoleIcon(currentUser.rol)}
                   </div>
-                  <span className="text-xs text-muted-foreground truncate">
-                    Rol: {currentUser.rol}
-                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={lock}
+                    className="text-muted-foreground hover:text-foreground transition-colors duration-150 shrink-0"
+                    title="Bloquear pantalla o cambiar operador"
+                    aria-label="Bloquear pantalla o cambiar operador"
+                  >
+                    <Lock strokeWidth={1.75} className="size-3.5" />
+                  </Button>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
+                <SidebarMenuButton
+                  tooltip={`${currentUser.nombre} (${currentUser.rol}) — Bloquear`}
                   onClick={lock}
-                  className="text-muted-foreground hover:text-foreground shrink-0 group-data-[collapsible=icon]:hidden"
-                  title="Bloquear pantalla o cambiar operador"
+                  className="hidden group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:p-0! items-center justify-center rounded-full"
                   aria-label="Bloquear pantalla o cambiar operador"
                 >
-                  <Lock />
-                </Button>
-              </div>
+                  <Avatar className="size-7 rounded-full bg-secondary border border-border text-xs font-medium text-foreground shrink-0">
+                    <AvatarFallback>
+                      {currentUser.nombre.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                </SidebarMenuButton>
+              </>
             ) : (
               <SidebarMenuButton
                 tooltip="Identificarse"
                 onClick={() => setIsLocked(true)}
-                className="bg-primary text-primary-foreground hover:bg-primary-hover font-medium"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 font-medium transition-colors duration-150"
               >
-                <Lock className="size-4 shrink-0" />
+                <Lock strokeWidth={1.75} className="size-4 shrink-0" />
                 <span>Identificarse</span>
               </SidebarMenuButton>
             )}

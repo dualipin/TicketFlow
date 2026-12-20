@@ -1,36 +1,43 @@
 # backend
 
-A minimal hono app with Prisma 8 and Prisma Composer.
+Backend API de TicketFlow construido con **Bun**, **Hono** y **Drizzle ORM** (`bun:sqlite`).
 
-## Run locally
-
-```bash
-bun run dev:composer
-```
-
-This builds the app and starts it with Composer. PostgreSQL projects get a local Prisma Postgres database and apply the committed migrations automatically.
-
-## Deploy
+## Desarrollo local
 
 ```bash
-bun run deploy
+bun run dev
 ```
 
-The deploy script builds the framework output, provisions Prisma Postgres when selected, applies migrations, and deploys the app to Prisma Compute.
+Inicia el servidor en modo watch (`src/index.ts`), usando `DATABASE_URL` (por defecto `./ticketflow.db`). Los datos iniciales se insertan de forma idempotente desde `src/db/seed.ts` en el arranque si la base de datos está vacía.
 
-The starter users are inserted idempotently from `src/prisma/seed.ts` on the first database query through the Composer service binding.
-
-
-## Prisma
-
-- Contract: `src/prisma/contract.ts`
-- Prisma and Composer config: `prisma.config.ts`
-- Composer app: `module.ts` and `service.ts`
-
-After changing the contract, run:
+## Build y producción
 
 ```bash
-bun run contract:emit
+bun run build
+bun run start
 ```
 
-To use the framework's development server directly, run `bun run dev`. This direct mode requires `DATABASE_URL`.
+Compila `src/index.ts` con `tsdown` hacia `dist/server.mjs` y lo ejecuta con `bun`.
+
+## Drizzle ORM
+
+- Configuración: `drizzle.config.ts`
+- Esquema SQLite: `src/db/schema.ts`
+- Relaciones (v2): `src/db/relations.ts`
+- Conexión y cliente: `src/db/index.ts`
+
+Comandos útiles:
+
+```bash
+bun run db:generate  # Generar migraciones SQL desde src/db/schema.ts
+bun run db:migrate   # Aplicar migraciones pendientes
+bun run db:push      # Sincronizar esquema directo en desarrollo
+bun run db:check     # Validar consistencia de migraciones
+bun run db:studio    # Abrir Drizzle Studio
+```
+
+## Pruebas
+
+```bash
+bun test
+```

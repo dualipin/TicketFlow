@@ -31,18 +31,18 @@ export const StaleDataIndicator: React.FC<StaleDataIndicatorProps> = ({
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-colors',
+        'flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-colors duration-150',
         isStale
-          ? 'border-amber-500/30 bg-amber-500/5 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200'
-          : 'border-emerald-500/30 bg-emerald-500/5 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200',
+          ? 'border-destructive/25 bg-destructive/5 text-destructive'
+          : 'border-border bg-secondary/60 text-muted-foreground',
         className
       )}
     >
       <div className="flex items-center gap-2">
         {isStale ? (
-          <Clock className="size-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+          <Clock strokeWidth={1.75} className="size-3.5 text-destructive shrink-0" />
         ) : (
-          <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <CheckCircle2 strokeWidth={1.75} className="size-3.5 text-foreground shrink-0" />
         )}
 
         <div className="flex flex-col">

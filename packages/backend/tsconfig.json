@@ -14,7 +14,8 @@
     "outDir": "dist",
     "rootDir": ".",
     "types": [
-      "node"
+      "node",
+      "bun"
     ]
   }
 }

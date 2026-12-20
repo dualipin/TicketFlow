@@ -88,7 +88,7 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
         <SheetHeader className="px-5 py-4 border-b border-border bg-muted/20">
           <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
             <div className="flex items-center gap-2 min-w-0">
-              <SheetTitle className="font-mono text-base font-semibold text-foreground tracking-tight">
+              <SheetTitle className="font-mono text-base font-medium text-foreground tracking-[-0.026em]">
                 {ticket?.folio ?? `Ticket #${ticketId}`}
               </SheetTitle>
               {ticket && <TicketStatusBadge estado={ticket.estado} size="sm" />}
@@ -122,7 +122,7 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
             <>
               {/* Section 1: Device Sheet */}
               <section className="flex flex-col gap-3">
-                <h2 className="text-base font-semibold text-foreground tracking-tight text-balance">
+                <h2 className="text-base font-medium text-foreground tracking-[-0.026em] text-balance">
                   {ticket.dispositivo}
                 </h2>
 
@@ -220,7 +220,7 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
 
               {/* Section 2: Evidence */}
               <section className="flex flex-col gap-3">
-                <h3 className="text-xs font-semibold text-foreground tracking-tight">
+                <h3 className="text-xs font-medium text-foreground tracking-[-0.026em]">
                   Evidencias ({ticket.adjuntos?.length || 0})
                 </h3>
                 <TicketMediaCapture
@@ -234,7 +234,7 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
 
               {/* Section 3: Technical Log */}
               <section className="flex flex-col gap-3">
-                <h3 className="text-xs font-semibold text-foreground tracking-tight">
+                <h3 className="text-xs font-medium text-foreground tracking-[-0.026em]">
                   Bitácora Técnica ({ticket.bitacora?.length || 0})
                 </h3>
 

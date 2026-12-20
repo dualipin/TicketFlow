@@ -117,11 +117,11 @@ export const InventarioView: React.FC = () => {
             <div className="p-1.5 rounded-md bg-secondary border border-border">
               <Boxes className="size-4 text-primary" />
             </div>
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">
+            <h1 className="text-xl font-medium tracking-[-0.026em] text-foreground">
               Inventario y Catálogo
             </h1>
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground max-w-2xl">
             Control de productos físicos, refacciones de taller y catálogo de servicios de mano de obra.
           </p>
         </div>
@@ -141,28 +141,28 @@ export const InventarioView: React.FC = () => {
           <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
             <Package className="size-3.5 text-primary shrink-0" /> Productos Físicos
           </span>
-          <span className="text-xl font-bold text-foreground">{stats.totalProductos}</span>
+          <span className="text-xl font-medium font-mono tabular-nums text-foreground">{stats.totalProductos}</span>
         </div>
 
         <div className="p-3.5 rounded-xl bg-card border border-border flex flex-col gap-1">
           <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-            <Wrench className="size-3.5 text-primary/80 shrink-0" /> Servicios de Taller
+            <Wrench strokeWidth={1.75} className="size-3.5 text-muted-foreground shrink-0" /> Servicios de Taller
           </span>
-          <span className="text-xl font-bold text-foreground">{stats.totalServicios}</span>
+          <span className="text-xl font-medium font-mono tabular-nums text-foreground">{stats.totalServicios}</span>
         </div>
 
         <div className="p-3.5 rounded-xl bg-card border border-border flex flex-col gap-1">
           <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-            <Archive className="size-3.5 text-foreground shrink-0" /> Stock Físico Total
+            <Archive strokeWidth={1.75} className="size-3.5 text-muted-foreground shrink-0" /> Stock Físico Total
           </span>
-          <span className="text-xl font-bold text-foreground">{stats.totalStock} uds</span>
+          <span className="text-xl font-medium font-mono tabular-nums text-foreground">{stats.totalStock} uds</span>
         </div>
 
         <div className="p-3.5 rounded-xl bg-card border border-border flex flex-col gap-1">
           <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-            <AlertTriangle className="size-3.5 text-destructive shrink-0" /> Variantes Bajo Stock
+            <AlertTriangle strokeWidth={1.75} className="size-3.5 text-destructive shrink-0" /> Variantes Bajo Stock
           </span>
-          <span className="text-xl font-bold text-destructive">{stats.bajoStock}</span>
+          <span className="text-xl font-medium font-mono tabular-nums text-destructive">{stats.bajoStock}</span>
         </div>
       </div>
 
@@ -325,12 +325,12 @@ export const InventarioView: React.FC = () => {
                       {/* Tipo */}
                       <td className="py-3 px-4">
                         {isServicio ? (
-                          <Badge variant="outline" className="gap-1 border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                            <Wrench className="size-2.5" /> Servicio
+                          <Badge variant="outline" className="gap-1 border-border bg-secondary/60 text-foreground">
+                            <Wrench strokeWidth={1.75} className="size-2.5 text-muted-foreground" /> Servicio
                           </Badge>
                         ) : (
                           <Badge variant="secondary" className="gap-1">
-                            <Package className="size-2.5 text-primary" /> Físico
+                            <Package strokeWidth={1.75} className="size-2.5 text-muted-foreground" /> Físico
                           </Badge>
                         )}
                       </td>
@@ -390,13 +390,11 @@ export const InventarioView: React.FC = () => {
                           </span>
                         ) : (
                           <Badge
-                            variant={totalStock <= 0 ? 'destructive' : 'outline'}
+                            variant={totalStock <= 3 ? 'destructive' : 'outline'}
                             className={
-                              totalStock <= 0
+                              totalStock <= 3
                                 ? undefined
-                                : totalStock <= 3
-                                ? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                                : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                : 'border-border bg-secondary/60 text-foreground'
                             }
                           >
                             {totalStock <= 0

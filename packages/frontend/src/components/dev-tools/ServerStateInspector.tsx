@@ -72,7 +72,7 @@ export const ServerStateInspector: React.FC<ServerStateInspectorProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-xs font-bold text-foreground">
+              <h3 className="text-xs font-medium text-foreground">
                 TanStack Query Server-State Inspector
               </h3>
               <Badge variant="outline" className="bg-primary/10 text-primary text-[10px] font-semibold border-transparent">
@@ -143,7 +143,7 @@ export const ServerStateInspector: React.FC<ServerStateInspectorProps> = ({
                 variant="outline"
                 size="xs"
                 onClick={handleInvalidateLists}
-                className="gap-1.5 text-[11px] text-amber-600 dark:text-amber-400 border-amber-500/30"
+                className="gap-1.5 text-[11px] text-destructive border-destructive/30"
               >
                 <Layers className="size-3" data-icon="inline-start" />
                 Invalidar sólo listas: ['tickets', 'list']
@@ -170,22 +170,22 @@ export const ServerStateInspector: React.FC<ServerStateInspectorProps> = ({
               </span>
               <ul className="flex flex-col gap-1 font-mono text-[11px] text-muted-foreground">
                 <li className="flex items-center gap-1.5">
-                  <span className="text-primary font-bold">1. All:</span>
+                  <span className="text-foreground font-medium">1. All:</span>
                   <span>{JSON.stringify(ticketsKeys.all)}</span>
                 </li>
                 <li className="flex items-center gap-1.5">
-                  <span className="text-primary font-bold">2. Lists:</span>
+                  <span className="text-foreground font-medium">2. Lists:</span>
                   <span>{JSON.stringify(ticketsKeys.lists())}</span>
                 </li>
                 <li className="flex items-center gap-1.5">
-                  <span className="text-primary font-bold">3. List Activa:</span>
+                  <span className="text-foreground font-medium">3. List Activa:</span>
                   <span className="text-foreground">
                     ['tickets', 'list', {currentFiltersSummary}]
                   </span>
                 </li>
                 {selectedTicketId && (
                   <li className="flex items-center gap-1.5">
-                    <span className="text-primary font-bold">4. Detail:</span>
+                    <span className="text-foreground font-medium">4. Detail:</span>
                     <span className="text-foreground">
                       {JSON.stringify(ticketsKeys.detail(selectedTicketId))}
                     </span>
@@ -196,7 +196,7 @@ export const ServerStateInspector: React.FC<ServerStateInspectorProps> = ({
 
             <Card className="p-3 shadow-none bg-muted/30 border-border/50 gap-2">
               <span className="text-[11px] font-semibold text-foreground flex items-center gap-1">
-                <Database className="size-3 text-emerald-600 dark:text-emerald-400" />
+                <Database className="size-3 text-muted-foreground" />
                 Separación de Responsabilidades
               </span>
               <div className="flex flex-col gap-1 text-[11px] text-muted-foreground leading-relaxed">
@@ -208,7 +208,7 @@ export const ServerStateInspector: React.FC<ServerStateInspectorProps> = ({
                   <strong className="text-foreground">Estado del Cliente:</strong> Gestionado por
                   React local (filtros de búsqueda, modal abierto/cerrado, ID del ticket seleccionado).
                 </p>
-                <p className="text-[10px] text-emerald-700 dark:text-emerald-300 font-medium">
+                <p className="text-[10px] text-muted-foreground font-medium">
                   ✓ Cero duplicación de colecciones del servidor en stores globales (sin shadow copies).
                 </p>
               </div>
@@ -241,35 +241,27 @@ export const ServerStateInspector: React.FC<ServerStateInspectorProps> = ({
                       <Badge
                         variant={
                           status === 'success'
-                            ? 'outline'
+                            ? 'secondary'
                             : status === 'error'
                             ? 'destructive'
-                            : 'secondary'
+                            : 'outline'
                         }
-                        className={
-                          status === 'success'
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/20 text-[9px]'
-                            : 'text-[9px]'
-                        }
+                        className="text-[9px]"
                       >
                         {status}
                       </Badge>
 
                       <Badge
-                        variant="outline"
-                        className={`text-[9px] ${
-                          isStale
-                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/20'
-                            : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/20'
-                        }`}
+                        variant={isStale ? 'destructive' : 'outline'}
+                        className="text-[9px]"
                       >
                         {isStale ? 'STALE' : 'FRESH'}
                       </Badge>
 
                       {isFetching && (
                         <Badge
-                          variant="outline"
-                          className="bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/20 text-[9px] animate-pulse"
+                          variant="secondary"
+                          className="text-[9px] border-ring/40 text-foreground animate-pulse"
                         >
                           FETCHING
                         </Badge>

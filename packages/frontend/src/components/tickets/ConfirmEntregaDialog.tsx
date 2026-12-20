@@ -119,9 +119,9 @@ export const ConfirmEntregaDialog: React.FC<ConfirmEntregaDialogProps> = ({
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
       <DialogContent className="max-w-md p-6 gap-5 rounded-xl">
         <DialogHeader className="gap-1.5">
-          <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
-            <ShieldAlert className="size-5" />
-            <DialogTitle className="text-base font-semibold tracking-tight text-balance">
+          <div className="flex items-center gap-2 text-destructive">
+            <ShieldAlert strokeWidth={1.75} className="size-5" />
+            <DialogTitle className="text-base font-medium tracking-[-0.026em] text-balance">
               Equipo con Saldo Deudor Pendiente
             </DialogTitle>
           </div>
@@ -131,13 +131,13 @@ export const ConfirmEntregaDialog: React.FC<ConfirmEntregaDialogProps> = ({
         </DialogHeader>
 
         {/* Info Card */}
-        <div className="p-3.5 rounded-xl border border-amber-500/20 bg-amber-500/5 flex flex-col gap-2.5">
+        <div className="p-3.5 rounded-xl border border-destructive/25 bg-destructive/5 flex flex-col gap-2.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-mono tabular-nums font-semibold text-foreground">{folio}</span>
+            <span className="font-mono tabular-nums font-medium text-foreground">{folio}</span>
             <span className="text-muted-foreground truncate max-w-[200px] tracking-tight">{dispositivo}</span>
           </div>
 
-          <div className="flex items-center justify-between pt-1 border-t border-amber-500/15">
+          <div className="flex items-center justify-between pt-1 border-t border-destructive/15">
             <span className="text-xs font-medium text-foreground">Saldo pendiente por cobrar:</span>
             <Badge variant="destructive" className="font-mono tabular-nums text-xs px-2 py-0.5">
               {(saldoPendiente)}
@@ -187,7 +187,7 @@ export const ConfirmEntregaDialog: React.FC<ConfirmEntregaDialogProps> = ({
             size="sm"
             disabled={isSubmitting}
             onClick={handleAutorizarCredito}
-            className="text-xs text-amber-700 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10 rounded-lg"
+            className="text-xs text-destructive border-destructive/30 hover:bg-destructive/10 rounded-lg"
           >
             {isSubmitting && <Spinner data-icon="inline-start" />}
             <span>Autorizar a Crédito</span>

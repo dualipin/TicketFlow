@@ -1,6 +1,5 @@
 import React, { useRef } from 'react';
 import NumberFlow from '@number-flow/react';
-import { BorderBeam } from 'border-beam';
 import type { Cliente, MetodoPagoVenta } from '../../api/types.ts';
 import { CardContent } from '../ui/card.tsx';
 import { Button } from '../ui/button.tsx';
@@ -130,8 +129,8 @@ export const PosPaymentSection: React.FC<PosPaymentSectionProps> = ({
       <div className="pt-3 border-t border-border/50 flex flex-col gap-3">
         {/* Total a Cobrar */}
         <div className="p-4 rounded-xl bg-card border border-border flex items-center justify-between">
-          <span className="text-sm font-semibold text-foreground">Total a Cobrar</span>
-          <span className="text-2xl font-bold tracking-tight text-primary">
+          <span className="text-sm font-medium text-foreground">Total a Cobrar</span>
+          <span className="text-2xl font-medium font-mono tabular-nums tracking-[-0.026em] text-foreground">
             <NumberFlow value={totalCart} format={{ style: 'currency', currency: 'USD' }} />
           </span>
         </div>
@@ -163,10 +162,10 @@ export const PosPaymentSection: React.FC<PosPaymentSectionProps> = ({
                       onMontoRecibidoChange(String(totalCart));
                     }
                   }}
-                  className={`h-10 px-2 rounded-lg border text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-primary/40 ${
+                  className={`h-10 px-2 rounded-lg border text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 ${
                     isSelected
-                      ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                      : 'bg-muted/30 border-border/60 text-muted-foreground hover:text-foreground'
+                      ? 'bg-primary text-primary-foreground border-primary shadow-none'
+                      : 'bg-muted/40 border-border text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {pm.label}
@@ -184,11 +183,11 @@ export const PosPaymentSection: React.FC<PosPaymentSectionProps> = ({
                 Efectivo Recibido
               </span>
               {cambio >= 0 ? (
-                <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                <span className="text-sm font-medium text-foreground tabular-nums flex items-center gap-1">
                   Cambio: <NumberFlow value={cambio} format={{ style: 'currency', currency: 'USD' }} />
                 </span>
               ) : (
-                <span className="text-sm font-semibold text-destructive flex items-center gap-1">
+                <span className="text-sm font-medium text-destructive tabular-nums flex items-center gap-1">
                   Faltan: <NumberFlow value={Math.abs(cambio)} format={{ style: 'currency', currency: 'USD' }} />
                 </span>
               )}
@@ -202,7 +201,7 @@ export const PosPaymentSection: React.FC<PosPaymentSectionProps> = ({
                 value={montoRecibido}
                 onChange={(e) => onMontoRecibidoChange(e.target.value)}
                 placeholder="Monto entregado por cliente..."
-                className="pl-8 text-base font-bold h-10"
+                className="pl-8 text-base font-medium font-mono tabular-nums h-10"
                 aria-label="Monto de efectivo entregado por el cliente"
               />
               <DollarSign className="absolute left-2.5 top-3 size-4 text-muted-foreground" />
@@ -254,23 +253,23 @@ export const PosPaymentSection: React.FC<PosPaymentSectionProps> = ({
         {isMixto && totalCart > 0 && (
           <div className="p-3.5 rounded-xl bg-muted/40 border border-border/60 flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <Split className="size-3.5 text-primary" />
+              <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                <Split strokeWidth={1.75} className="size-3.5 text-muted-foreground" />
                 Desglose de Pago Dividido
               </span>
               {isSplitValid ? (
-                <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                  <CheckCircle2 className="size-3.5" />
+                <span className="text-xs font-medium text-foreground flex items-center gap-1">
+                  <CheckCircle2 strokeWidth={1.75} className="size-3.5" />
                   Cubierto 100%
                 </span>
               ) : splitDiff > 0 ? (
-                <span className="text-xs font-semibold text-destructive flex items-center gap-1">
-                  <AlertCircle className="size-3.5" />
+                <span className="text-xs font-medium text-destructive flex items-center gap-1">
+                  <AlertCircle strokeWidth={1.75} className="size-3.5" />
                   Faltan: ${splitDiff.toFixed(2)}
                 </span>
               ) : (
-                <span className="text-xs font-semibold text-amber-600 flex items-center gap-1">
-                  <AlertCircle className="size-3.5" />
+                <span className="text-xs font-medium text-destructive flex items-center gap-1">
+                  <AlertCircle strokeWidth={1.75} className="size-3.5" />
                   Excede: ${Math.abs(splitDiff).toFixed(2)}
                 </span>
               )}
@@ -291,7 +290,7 @@ export const PosPaymentSection: React.FC<PosPaymentSectionProps> = ({
                     value={montoEfectivoMixto}
                     onChange={(e) => onMontoEfectivoMixtoChange(e.target.value)}
                     placeholder="0.00"
-                    className="pl-7 md:text-sm font-bold h-9"
+                    className="pl-7 md:text-sm font-medium font-mono tabular-nums h-9"
                     aria-label="Porción en efectivo del pago mixto"
                   />
                   <span className="absolute left-2.5 top-2.5 text-xs text-muted-foreground font-semibold">
@@ -314,7 +313,7 @@ export const PosPaymentSection: React.FC<PosPaymentSectionProps> = ({
                     value={montoTarjetaMixto}
                     onChange={(e) => onMontoTarjetaMixtoChange(e.target.value)}
                     placeholder="0.00"
-                    className="pl-7 md:text-sm font-bold h-9"
+                    className="pl-7 md:text-sm font-medium font-mono tabular-nums h-9"
                     aria-label="Porción en tarjeta o transferencia del pago mixto"
                   />
                   <span className="absolute left-2.5 top-2.5 text-xs text-muted-foreground font-semibold">
@@ -350,9 +349,9 @@ export const PosPaymentSection: React.FC<PosPaymentSectionProps> = ({
 
             {/* Si el efectivo entregado supera la parte en efectivo, mostrar cambio */}
             {isSplitValid && splitChangeOwed > 0 && (
-              <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
+              <div className="p-2 rounded-lg bg-secondary border border-border text-xs text-foreground flex items-center justify-between">
                 <span>Cambio en efectivo a entregar:</span>
-                <span className="font-mono font-bold text-sm">
+                <span className="font-mono font-medium tabular-nums text-sm">
                   ${splitChangeOwed.toFixed(2)}
                 </span>
               </div>
@@ -361,42 +360,35 @@ export const PosPaymentSection: React.FC<PosPaymentSectionProps> = ({
         )}
 
         {/* Botón de Cobro Final */}
-        <BorderBeam
-          size="pulse-inner"
-          active={isCheckoutPending || canProceedCheckout}
-          theme="auto"
-          className="w-full rounded-full"
+        <Button
+          type="button"
+          size="lg"
+          onClick={onCheckout}
+          disabled={!canProceedCheckout}
+          className="w-full gap-2 font-medium rounded-lg h-11 text-sm shadow-none"
+          aria-label={`Cobrar venta por ${totalCart} pesos`}
         >
-          <Button
-            type="button"
-            size="lg"
-            onClick={onCheckout}
-            disabled={!canProceedCheckout}
-            className="w-full gap-2 font-semibold rounded-full h-11 text-sm shadow-none"
-            aria-label={`Cobrar venta por ${totalCart} pesos`}
-          >
-            {isCheckoutPending && (
-              <Spinner className="size-4" data-icon="inline-start" />
+          {isCheckoutPending && (
+            <Spinner className="size-4" data-icon="inline-start" />
+          )}
+          <DollarSign strokeWidth={1.75} className="size-4" data-icon="inline-start" />
+          <span className="flex items-center gap-1.5">
+            Cobrar <NumberFlow value={totalCart} format={{ style: 'currency', currency: 'USD' }} />
+            {metodoPago === 'EFECTIVO' && cambio > 0 && (
+              <span className="opacity-80">
+                (Cambio: <NumberFlow value={cambio} format={{ style: 'currency', currency: 'USD' }} />)
+              </span>
             )}
-            <DollarSign className="size-4" data-icon="inline-start" />
-            <span className="flex items-center gap-1.5">
-              Cobrar <NumberFlow value={totalCart} format={{ style: 'currency', currency: 'USD' }} />
-              {metodoPago === 'EFECTIVO' && cambio > 0 && (
-                <span className="opacity-80">
-                  (Cambio: <NumberFlow value={cambio} format={{ style: 'currency', currency: 'USD' }} />)
-                </span>
-              )}
-              {isMixto && isSplitValid && (
-                <span className="opacity-80 text-xs font-normal">
-                  (Mixto)
-                </span>
-              )}
-            </span>
-            <kbd className="hidden sm:inline-block ml-auto px-1.5 py-0.5 text-xs font-mono font-medium rounded bg-primary-foreground/20 text-primary-foreground">
-              F9
-            </kbd>
-          </Button>
-        </BorderBeam>
+            {isMixto && isSplitValid && (
+              <span className="opacity-80 text-xs font-normal">
+                (Mixto)
+              </span>
+            )}
+          </span>
+          <kbd className="hidden sm:inline-block ml-auto px-1.5 py-0.5 text-xs font-mono font-medium rounded bg-primary-foreground/20 text-primary-foreground">
+            F9
+          </kbd>
+        </Button>
       </div>
     </CardContent>
   );

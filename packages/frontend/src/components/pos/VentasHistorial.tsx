@@ -94,26 +94,26 @@ export const VentasHistorial: React.FC = () => {
     switch (metodo) {
       case 'EFECTIVO':
         return (
-          <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30 text-xs font-medium">
+          <Badge variant="outline" className="border-border bg-secondary/60 text-foreground text-xs font-medium">
             Efectivo
           </Badge>
         );
       case 'TARJETA':
         return (
-          <Badge variant="outline" className="bg-sky-500/10 text-sky-600 border-sky-500/30 text-xs font-medium">
+          <Badge variant="outline" className="border-border bg-secondary/60 text-foreground text-xs font-medium">
             Tarjeta
           </Badge>
         );
       case 'TRANSFERENCIA':
         return (
-          <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-500/30 text-xs font-medium">
+          <Badge variant="outline" className="border-border bg-secondary/60 text-foreground text-xs font-medium">
             Transferencia
           </Badge>
         );
       case 'MIXTO':
       default:
         return (
-          <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/30 text-xs font-medium">
+          <Badge variant="secondary" className="text-xs font-medium">
             Mixto
           </Badge>
         );
@@ -124,23 +124,23 @@ export const VentasHistorial: React.FC = () => {
     <div className="flex flex-col gap-6">
       {/* Header */}
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-          <Receipt className="size-6 text-primary" />
+        <h1 className="text-xl font-medium tracking-[-0.026em] text-foreground flex items-center gap-2">
+          <Receipt strokeWidth={1.75} className="size-5 text-muted-foreground" />
           Historial de Ventas de Mostrador
         </h1>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground max-w-2xl">
           Consulta y auditoría de transacciones, tickets cobrados y desglose de formas de pago.
         </p>
       </div>
 
       {/* Tarjetas de Resumen / KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card className="p-4 rounded-xl border border-border bg-card flex flex-col gap-1">
+        <Card className="p-4 rounded-xl border border-border bg-card shadow-none flex flex-col gap-1">
           <span className="text-xs text-muted-foreground font-normal flex items-center gap-1">
-            <DollarSign className="size-3.5 text-primary" />
+            <DollarSign strokeWidth={1.75} className="size-3.5 text-muted-foreground" />
             Total Vendido
           </span>
-          <span className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+          <span className="text-xl sm:text-2xl font-medium font-mono tabular-nums tracking-[-0.026em] text-foreground">
             <NumberFlow value={totalVendido} format={{ style: 'currency', currency: 'USD' }} />
           </span>
           <span className="text-xs text-muted-foreground">
@@ -148,12 +148,12 @@ export const VentasHistorial: React.FC = () => {
           </span>
         </Card>
 
-        <Card className="p-4 rounded-xl border border-border bg-card flex flex-col gap-1">
+        <Card className="p-4 rounded-xl border border-border bg-card shadow-none flex flex-col gap-1">
           <span className="text-xs text-muted-foreground font-normal flex items-center gap-1">
-            <DollarSign className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+            <DollarSign strokeWidth={1.75} className="size-3.5 text-muted-foreground" />
             En Efectivo
           </span>
-          <span className="text-xl sm:text-2xl font-semibold tracking-tight text-emerald-600 dark:text-emerald-400">
+          <span className="text-xl sm:text-2xl font-medium font-mono tabular-nums tracking-[-0.026em] text-foreground">
             <NumberFlow value={totalEfectivo} format={{ style: 'currency', currency: 'USD' }} />
           </span>
           <span className="text-xs text-muted-foreground">
@@ -161,12 +161,12 @@ export const VentasHistorial: React.FC = () => {
           </span>
         </Card>
 
-        <Card className="p-4 rounded-xl border border-border bg-card flex flex-col gap-1">
+        <Card className="p-4 rounded-xl border border-border bg-card shadow-none flex flex-col gap-1">
           <span className="text-xs text-muted-foreground font-normal flex items-center gap-1">
-            <CreditCard className="size-3.5 text-primary" />
+            <CreditCard strokeWidth={1.75} className="size-3.5 text-muted-foreground" />
             En Tarjeta / Transf.
           </span>
-          <span className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+          <span className="text-xl sm:text-2xl font-medium font-mono tabular-nums tracking-[-0.026em] text-foreground">
             <NumberFlow value={totalElectronico} format={{ style: 'currency', currency: 'USD' }} />
           </span>
           <span className="text-xs text-muted-foreground">
@@ -292,7 +292,7 @@ export const VentasHistorial: React.FC = () => {
                     onClick={() => setSelectedVentaId(venta.id)}
                     className="hover:bg-muted/20 transition-colors cursor-pointer group"
                   >
-                    <td className="px-4 py-3 font-bold text-foreground">
+                    <td className="px-4 py-3 font-medium font-mono tabular-nums text-foreground">
                       #{venta.id}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
@@ -305,7 +305,7 @@ export const VentasHistorial: React.FC = () => {
                       {venta.usuario?.nombre || `Usuario #${venta.usuarioId}`}
                     </td>
                     <td className="px-4 py-3">{getMetodoBadge(venta.metodoPago)}</td>
-                    <td className="px-4 py-3 text-right font-black text-foreground text-sm">
+                    <td className="px-4 py-3 text-right font-medium font-mono tabular-nums text-foreground text-sm">
                       ${venta.total.toFixed(2)}
                     </td>
                     <td className="px-4 py-3 text-right">

@@ -8,7 +8,7 @@ import { AppError } from "./lib/errors.ts";
 import { adjuntosRoutes } from "./modules/adjuntos/index.ts";
 import { clientesRoutes } from "./modules/clientes/index.ts";
 import { inventarioRoutes } from "./modules/inventario/index.ts";
-import { seed } from "./prisma/seed.ts";
+import { seed } from "./db/seed.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { corteCajaRoutes } from "./routes/corte-caja.ts";
 import { posRoutes } from "./routes/pos.ts";

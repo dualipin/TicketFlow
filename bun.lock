@@ -5,11 +5,13 @@
     "": {
       "name": "ticketflow",
     },
-    "packages/backend": {
-      "name": "backend",
+    "apps/server": {
+      "name": "@ticketflow/server",
       "dependencies": {
         "@hono/node-server": "^2.1.5",
         "@hono/zod-validator": "^0.9.1",
+        "@ticketflow/db": "workspace:*",
+        "@ticketflow/shared": "workspace:*",
         "drizzle-orm": "^1.0.0-rc.6",
         "hono": "^4.13.13",
         "zod": "^4.6.7",
@@ -17,7 +19,6 @@
       "devDependencies": {
         "@types/bun": "^1.5.0",
         "@types/node": "^26.6.5",
-        "drizzle-kit": "^1.0.0-rc.6",
         "tsdown": "^0.23.1",
         "tsx": "^4.23.15",
         "typescript": "^6.0.3",
@@ -429,6 +430,8 @@
 
     "@ticketflow/db": ["@ticketflow/db@workspace:packages/db"],
 
+    "@ticketflow/server": ["@ticketflow/server@workspace:apps/server"],
+
     "@ticketflow/shared": ["@ticketflow/shared@workspace:packages/shared"],
 
     "@ts-morph/common": ["@ts-morph/common@0.27.0", "", { "dependencies": { "fast-glob": "^3.3.3", "minimatch": "^10.0.1", "path-browserify": "^1.0.1" } }, "sha512-Wf29UqxWDpc+i61k3oIOzcUfQt79PIT9y/MWfAGlrkjg6lBC1hwDECLXPVJAhWjiGbfBCxZd65F/LIZF3+jeJQ=="],
@@ -512,8 +515,6 @@
     "atomically": ["atomically@1.7.0", "", {}, "sha512-Xcz9l0z7y9yQ9rdDaxlmaI4uJHf/T8g9hOEzJcsEqX2SjCj4J20uK7+ldkDHMbpJDK76wF7xEIgxc/vSlsfw5w=="],
 
     "babel-plugin-react-compiler": ["babel-plugin-react-compiler@1.0.0", "", { "dependencies": { "@babel/types": "^7.26.0" } }, "sha512-Ixm8tFfoKKIPYdCCKYTsqv+Fd4IJ0DQqMyEimo+pxUOMUR9cVPlwTrFt9Avu+3cb6Zp3mAzl+t1MrG2fxxKsxw=="],
-
-    "backend": ["backend@workspace:packages/backend"],
 
     "balanced-match": ["balanced-match@4.0.4", "", {}, "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA=="],
 

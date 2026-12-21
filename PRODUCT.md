@@ -8,7 +8,7 @@ web
 
 ## Users
 
-- **Técnicos de reparación y servicio:** Reciben dispositivos, diagnostican fallas, asignan refacciones, adjuntan fotografías/evidencias y registran el avance de las órdenes de servicio.
+- **Técnicos de reparación y servicio:** Reciben dispositivos, diagnostican fallas, asignan refacciones, adjuntan fotografías/evidencias y registran el avance de los tickets.
 - **Cajeros y encargados de mostrador:** Gestionan la atención rápida al cliente, venta directa de artículos de mostrador, cobro de tickets de reparación, control de arqueo y corte de caja por turno.
 - **Administrador / Dueño de taller:** Supervisa inventario, catálogo de refacciones/productos, movimientos de efectivo y métricas clave de operación diaria.
 
@@ -24,7 +24,7 @@ A diferencia de los sistemas POS genéricos de retail que carecen de trazabilida
 
 - **Entorno de trabajo:** Mostrador comercial y mesas de taller con operación intensiva, cambios rápidos de operador durante el día mediante bloqueo de pantalla por PIN (`LockScreen`).
 - **Dispositivos y periféricos:** Uso preferente en equipos de escritorio y laptops, lectores de códigos de barras USB/Bluetooth y teclados mecánicos o numéricos.
-- **Rituales operativos:** Apertura obligatoria de caja con balance inicial, arqueo y corte al cierre de turno, registro de clientes al recibir órdenes o compras, y consulta rápida de historial de tickets.
+- **Rituales operativos:** Apertura obligatoria de Corte de Caja con balance inicial, Arqueo y cierre de caja, registro de clientes al recibir tickets o ventas, y consulta rápida de historial de tickets.
 
 ## Capabilities and Constraints
 
@@ -42,9 +42,10 @@ A diferencia de los sistemas POS genéricos de retail que carecen de trazabilida
 
 ## Evidence on Hand
 
-- Código fuente implementado en monorepo:
-  - Frontend (`packages/frontend`): React 19, Vite, Tailwind CSS v4, Base UI, Lucide React, TanStack Query.
-  - Backend (`packages/backend`): Hono, Bun, Prisma ORM, módulos verticales de inventario, clientes, adjuntos y tickets.
+- Código fuente implementado en monorepo (`apps/*` y `packages/*`):
+  - **Frontend (`apps/web`):** React 19, Vite, Tailwind CSS v4, Base UI, Lucide React, TanStack Query y sistema de diseño global ([DESIGN.md](DESIGN.md)).
+  - **Backend (`apps/server`):** Hono + Bun en 8 módulos verticales (`auth`, `clientes`, `inventario`, `taller`, `pos`, `corte-caja`, `adjuntos`, `whatsapp`).
+  - **Paquetes compartidos:** `@ticketflow/shared` (schemas Zod y tipos) y `@ticketflow/db` (Drizzle ORM + `bun:sqlite` WAL).
 - Componentes clave operativos existentes: `PosTerminal`, `TallerView`, `CorteCajaView`, `InventarioView`, `LockScreen`, `SiteHeader` y `DashboardLayout`.
 
 ## Product Principles

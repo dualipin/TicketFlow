@@ -1,0 +1,28 @@
+# Registro de Cambios (Changelog)
+
+Todos los cambios notables en la especificación y el proyecto se documentan en este archivo.
+
+El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
+y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- Paquete interno `packages/shared` (`@ticketflow/shared`) como fuente única de verdad para schemas Zod, constantes de adjuntos y tipos de dominio entre servidor y clientes.
+- Paquete interno `packages/db` (`@ticketflow/db`) con esquema Drizzle ORM (`bun:sqlite` WAL), relaciones v2, seed idempotente, `drizzle.config.ts` y resolución unificada de rutas hacia `data/`.
+- Directorio centralizado `data/` en la raíz (`data/ticketflow.db` y `data/uploads/`) ignorado en git.
+- `tsconfig.base.json` y scripts nativos de Bun en el `package.json` raíz (`dev`, `build`, `test`, `lint`, `db:*`).
+- Helpers de servidor `apps/server/src/app.ts` (`createApp`, `registerErrorHandler`) y `apps/server/src/lib/validate.ts` (`throwOnValidationError`).
+- Documentación estructurada del proyecto: `GLOSSARY.md`, `docs/adr/` (`0001`–`0003`), `README.md` raíz, `context/CHANGELOG.md` y especificación técnica completa en `context/spec.md`.
+
+### Changed
+- Reorganización del monorepo: `packages/backend` → `apps/server` (`@ticketflow/server`) y `packages/frontend` → `apps/web` (`@ticketflow/web`).
+- Migración de persistencia de Prisma hacia Drizzle ORM (`drizzle-orm/bun-sqlite`).
+- Refactorización de las 5 rutas legacy del servidor (`auth`, `corte-caja`, `pos`, `taller`, `whatsapp`) a módulos verticales en `apps/server/src/modules/<modulo>/` validados con `@ticketflow/shared`.
+- `apps/web/src/api/types.ts` ahora re-exporta los contratos desde `@ticketflow/shared`, conservando localmente solo estado puro de UI (`CartItem`).
+- `DESIGN.md` movido a la raíz del repositorio como sistema de diseño global para todas las interfaces frontend de TicketFlow.
+- Refactorización de `AGENTS.md`, `PRODUCT.md`, `apps/server/README.md` y `apps/web/README.md` para alinearse con la nueva arquitectura.
+
+### Removed
+- `Architecture.md` obsoleto (consolidado en `context/spec.md`, `GLOSSARY.md` y `docs/adr/`).
+- `apps/server/src/routes/` (incluyendo `upload.ts` sin uso) y copias redundantes de schemas locales en módulos del servidor.

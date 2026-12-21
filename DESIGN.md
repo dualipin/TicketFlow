@@ -170,6 +170,8 @@ rounded:
 
 # TicketFlow Design System Guide
 
+> **Scope:** Global design system for all TicketFlow frontend applications (`apps/web` today, and future customer-facing interfaces such as `apps/portal`). Tokens, typography, OKLCH neutral surfaces, and interaction discipline defined here are shared across every web client.
+
 ## 1. Dashboard Layout Architecture
 
 TicketFlow employs a modern collapsible inset layout structured in four cooperating layers:
@@ -192,7 +194,7 @@ flowchart TD
     MC --> OUT
 ```
 
-### 1.1 AppSidebar (`packages/frontend/src/components/layout/AppSidebar.tsx`)
+### 1.1 AppSidebar (`apps/web/src/components/layout/AppSidebar.tsx`)
 - **Header:** Brand mark with icon container, "TicketFlow" title, and version badge.
 - **Operaciones:** Core modules (`/taller`, `/pos`, `/pos/historial`, `/corte-caja`) with active state indicators and live counts (e.g. active tickets badge).
 - **Acciones Rápidas:** Direct action triggers for "Nuevo Ticket" and "Abrir Turno / Arqueo".
@@ -200,7 +202,7 @@ flowchart TD
 - **SidebarRail:** Interactive edge rail allowing click/drag collapse, paired with the universal `Ctrl+B` / `Cmd+B` keyboard shortcut.
 - **Mobile Sheet:** Automatically renders as an off-canvas drawer on viewport widths below `768px`.
 
-### 1.2 SiteHeader (`packages/frontend/src/components/layout/SiteHeader.tsx`)
+### 1.2 SiteHeader (`apps/web/src/components/layout/SiteHeader.tsx`)
 - **Left Cluster:** `SidebarTrigger` toggle button, vertical separator, and active route title with module icon.
 - **Right Cluster:**
   - **Live Cash Drawer Pill:** Real-time shift indicator with green checkmark, Shift ID, and animated currency calculation via `<NumberFlow />`.
@@ -211,7 +213,7 @@ flowchart TD
 
 ## 2. KPI Metric Cards (`SectionCards`)
 
-Located at [`packages/frontend/src/components/layout/SectionCards.tsx`](file:///c:/Users/dualipin/Projects/ticketflow/packages/frontend/src/components/layout/SectionCards.tsx), this component sets the visual standard for data overview:
+Located at [`SectionCards.tsx`](file:///c:/Users/dualipin/Projects/ticketflow/apps/web/src/components/layout/SectionCards.tsx), this component sets the visual standard for data overview:
 
 - **Grid Hierarchy:**
   ```css
@@ -253,17 +255,17 @@ Saturated chromatic colors are strictly reserved for data visualization and stat
 
 ## 4. Components & Interactive States
 
-### Buttons ([`button.tsx`](file:///c:/Users/dualipin/Projects/ticketflow/packages/frontend/src/components/ui/button.tsx))
+### Buttons ([`button.tsx`](file:///c:/Users/dualipin/Projects/ticketflow/apps/web/src/components/ui/button.tsx))
 - Built on `@base-ui/react/button` with `class-variance-authority`.
 - Standard sizes: `h-9` (default), `h-8` (sm), `h-8 sm:h-7` (xs), `h-10` (lg).
 - Variants: `default` (high-contrast pill), `outline` (border-border), `ghost`, `secondary`, `destructive`.
 - Focus ring: `focus-visible:ring-2 focus-visible:ring-ring/30`.
 
-### Cards ([`card.tsx`](file:///c:/Users/dualipin/Projects/ticketflow/packages/frontend/src/components/ui/card.tsx))
+### Cards ([`card.tsx`](file:///c:/Users/dualipin/Projects/ticketflow/apps/web/src/components/ui/card.tsx))
 - Structure: `Card` -> `CardHeader` -> `CardTitle` + `CardAction` + `CardDescription` -> `CardContent` -> `CardFooter`.
 - Radius: `rounded-xl` with `ring-1 ring-border/50` or `border border-border`.
 
-### Badges ([`badge.tsx`](file:///c:/Users/dualipin/Projects/ticketflow/packages/frontend/src/components/ui/badge.tsx))
+### Badges ([`badge.tsx`](file:///c:/Users/dualipin/Projects/ticketflow/apps/web/src/components/ui/badge.tsx))
 - Compact pill shape (`rounded-3xl` / `rounded-full`), `h-5` or `h-5.5`, with semantic outline or soft tinted backgrounds.
 
 ---

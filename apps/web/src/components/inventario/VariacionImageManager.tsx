@@ -10,6 +10,7 @@ import {
 } from '../../queries/inventario/mutations.ts';
 import { Badge } from '../ui/badge.tsx';
 import { Button } from '../ui/button.tsx';
+import { FieldError } from '../ui/field.tsx';
 import { Spinner } from '../ui/spinner.tsx';
 
 interface VariacionImageManagerProps {
@@ -232,31 +233,40 @@ export const VariacionImageManager: React.FC<VariacionImageManagerProps> = ({
                   className="size-full object-cover"
                 />
                 {isPortada && (
-                  <span className="absolute top-1 left-1 rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-medium leading-none text-primary-foreground">
+                  <Badge
+                    variant="default"
+                    className="absolute top-1 left-1 px-1.5 py-0 h-5 text-xs pointer-events-none"
+                  >
                     Portada
-                  </span>
+                  </Badge>
                 )}
-                <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-1 bg-popover/90 p-1 backdrop-blur-sm opacity-100 sm:opacity-0 sm:group-hover:opacity-100 motion-safe:transition-opacity">
+                <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-1 bg-popover/90 p-1 backdrop-blur-xl opacity-100 sm:opacity-0 sm:group-hover:opacity-100 motion-safe:transition-opacity">
                   {!isPortada && (
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
+                      size="icon-xs"
+                      className="size-6"
                       title="Establecer como portada"
+                      aria-label="Establecer como portada"
                       onClick={() => handleSetPortada(index)}
                       disabled={disabled}
-                      className="flex size-5 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-muted"
                     >
-                      <Star className="size-3" strokeWidth={1.75} />
-                    </button>
+                      <Star strokeWidth={1.75} />
+                    </Button>
                   )}
-                  <button
+                  <Button
                     type="button"
+                    variant="destructive"
+                    size="icon-xs"
+                    className="size-6"
                     title="Eliminar fotografía"
+                    aria-label="Eliminar fotografía"
                     onClick={() => void handleRemove(img)}
                     disabled={disabled}
-                    className="flex size-5 items-center justify-center rounded-md border border-border bg-background text-destructive hover:bg-muted"
                   >
-                    <Trash2 className="size-3" strokeWidth={1.75} />
-                  </button>
+                    <Trash2 strokeWidth={1.75} />
+                  </Button>
                 </div>
               </div>
             );
@@ -270,7 +280,7 @@ export const VariacionImageManager: React.FC<VariacionImageManagerProps> = ({
         </div>
       )}
 
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <FieldError>{error}</FieldError>}
     </div>
   );
 };

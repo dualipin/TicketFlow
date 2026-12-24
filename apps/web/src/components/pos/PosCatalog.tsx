@@ -157,13 +157,13 @@ export const CatalogProductCard = memo(function CatalogProductCard({
               className="size-full object-cover"
             />
           ) : esServicio ? (
-            <Wrench strokeWidth={1.5} className="size-6" />
+            <Wrench strokeWidth={1.75} className="size-6" />
           ) : (
-            <Package strokeWidth={1.5} className="size-6" />
+            <Package strokeWidth={1.75} className="size-6" />
           )}
 
           {isHovering && isMulti && activeSlide?.variacionNombre && (
-            <span className="absolute top-1.5 left-1.5 max-w-[70%] truncate rounded-md bg-popover/90 backdrop-blur-sm border border-border px-1.5 py-0.5 text-xs font-medium text-foreground pointer-events-none">
+            <span className="absolute top-1.5 left-1.5 max-w-[70%] truncate rounded-md bg-popover/90 backdrop-blur-xl border border-border px-1.5 py-0.5 text-xs font-medium text-foreground pointer-events-none">
               {activeSlide.variacionNombre}
             </span>
           )}
@@ -171,7 +171,7 @@ export const CatalogProductCard = memo(function CatalogProductCard({
           {(isMulti || slides.length > 1) && (
             <Badge
               variant="secondary"
-              className="absolute top-1.5 right-1.5 text-xs px-1.5 py-0 h-5 gap-1 bg-popover/90 backdrop-blur-sm text-foreground border border-border pointer-events-none"
+              className="absolute top-1.5 right-1.5 text-xs px-1.5 py-0 h-5 gap-1 bg-popover/90 backdrop-blur-xl text-foreground border border-border pointer-events-none"
             >
               {isMulti ? (
                 <span>{variacionesCount} opc.</span>
@@ -187,7 +187,7 @@ export const CatalogProductCard = memo(function CatalogProductCard({
           {slides.length > 1 && (
             <div
               aria-hidden="true"
-              className="absolute inset-x-2 bottom-1.5 flex items-center gap-1 rounded-full bg-popover/90 backdrop-blur-sm border border-border px-1.5 py-1 pointer-events-none"
+              className="absolute inset-x-2 bottom-1.5 flex items-center gap-1 rounded-full bg-popover/90 backdrop-blur-xl border border-border px-1.5 py-1 pointer-events-none"
             >
               {slides.map((slide, idx) => (
                 <span

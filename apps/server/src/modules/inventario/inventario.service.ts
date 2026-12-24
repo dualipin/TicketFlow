@@ -35,6 +35,22 @@ function sortImagenes<T extends { orden: number; id: number }>(imagenes: T[] | u
   return [...imagenes].sort((a, b) => a.orden - b.orden || a.id - b.id);
 }
 
+function withSortedVariacionImagenes<
+  TImagen extends { orden: number; id: number },
+  TVariacion extends { imagenes?: TImagen[] },
+  TProducto extends { variaciones: TVariacion[] },
+>(producto: TProducto): Omit<TProducto, "variaciones"> & {
+  variaciones: Array<Omit<TVariacion, "imagenes"> & { imagenes: TImagen[] }>;
+} {
+  return {
+    ...producto,
+    variaciones: producto.variaciones.map((v) => ({
+      ...v,
+      imagenes: sortImagenes(v.imagenes),
+    })),
+  };
+}
+
 async function validateVariacionesImagenes(
   variaciones: Array<{ imagenIds: number[] }>,
   esServicio: number,
@@ -88,13 +104,19 @@ async function validateVariacionesImagenes(
 async function syncVariacionImagenes(
   variacionId: number,
   imagenIds: number[]
-): Promise<void> {
+) {
+  const imagenesVinculadas = [];
   for (const [orden, imagenId] of imagenIds.entries()) {
-    await db
+    const [updatedImg] = await db
       .update(VariacionImagen)
       .set({ variacionId, orden })
-      .where(eq(VariacionImagen.id, imagenId));
+      .where(eq(VariacionImagen.id, imagenId))
+      .returning();
+    if (updatedImg) {
+      imagenesVinculadas.push(updatedImg);
+    }
   }
+  return sortImagenes(imagenesVinculadas);
 }
 
 async function removeDiskFileIfPresent(url: string): Promise<void> {
@@ -102,6 +124,16 @@ async function removeDiskFileIfPresent(url: string): Promise<void> {
   if (!filename) return;
   const filePath = join(getProductosUploadsDir(), filename);
   await unlink(filePath).catch(() => undefined);
+}
+
+async function deleteImagenesRowsAndFiles(
+  imagenes: Array<{ id: number; url: string }>
+): Promise<void> {
+  if (imagenes.length === 0) return;
+  await db
+    .delete(VariacionImagen)
+    .where(inArray(VariacionImagen.id, imagenes.map((img) => img.id)));
+  await Promise.all(imagenes.map((img) => removeDiskFileIfPresent(img.url)));
 }
 
 export const inventarioService = {
@@ -184,13 +216,7 @@ export const inventarioService = {
       );
     }
 
-    return filtered.map((p) => ({
-      ...p,
-      variaciones: p.variaciones.map((v) => ({
-        ...v,
-        imagenes: sortImagenes(v.imagenes),
-      })),
-    }));
+    return filtered.map(withSortedVariacionImagenes);
   },
 
   async getProductoById(id: number) {
@@ -210,13 +236,7 @@ export const inventarioService = {
       throw new NotFoundError(`Producto con ID ${id} no encontrado`);
     }
 
-    return {
-      ...producto,
-      variaciones: producto.variaciones.map((v) => ({
-        ...v,
-        imagenes: sortImagenes(v.imagenes),
-      })),
-    };
+    return withSortedVariacionImagenes(producto);
   },
 
   async createProducto(input: CreateProductoParsed) {
@@ -312,21 +332,11 @@ export const inventarioService = {
         })
         .returning();
 
-      const imagenesVinculadas = [];
-      for (const [orden, imagenId] of v.imagenIds.entries()) {
-        const [updatedImg] = await db
-          .update(VariacionImagen)
-          .set({ variacionId: varCreada.id, orden })
-          .where(eq(VariacionImagen.id, imagenId))
-          .returning();
-        if (updatedImg) {
-          imagenesVinculadas.push(updatedImg);
-        }
-      }
+      const imagenes = await syncVariacionImagenes(varCreada.id, v.imagenIds);
 
       variacionesCreadas.push({
         ...varCreada,
-        imagenes: sortImagenes(imagenesVinculadas),
+        imagenes,
       });
     }
 
@@ -474,12 +484,7 @@ export const inventarioService = {
         .flatMap((v) => v.imagenes ?? [])
         .filter((img) => !finalImgIds.has(img.id));
 
-      if (removedImgs.length > 0) {
-        await db
-          .delete(VariacionImagen)
-          .where(inArray(VariacionImagen.id, removedImgs.map((img) => img.id)));
-        await Promise.all(removedImgs.map((img) => removeDiskFileIfPresent(img.url)));
-      }
+      await deleteImagenesRowsAndFiles(removedImgs);
     } else {
       // Modo simple / actualización parcial sin arreglo variaciones
       const singleVar = existing.variaciones.length === 1 ? existing.variaciones[0] : undefined;
@@ -533,12 +538,7 @@ export const inventarioService = {
           await syncVariacionImagenes(singleVar.id, input.imagenIds);
           const finalSet = new Set(input.imagenIds);
           const removedImgs = (singleVar.imagenes ?? []).filter((img) => !finalSet.has(img.id));
-          if (removedImgs.length > 0) {
-            await db
-              .delete(VariacionImagen)
-              .where(inArray(VariacionImagen.id, removedImgs.map((img) => img.id)));
-            await Promise.all(removedImgs.map((img) => removeDiskFileIfPresent(img.url)));
-          }
+          await deleteImagenesRowsAndFiles(removedImgs);
         }
       }
     }
@@ -589,16 +589,11 @@ export const inventarioService = {
 
     // Hard delete: eliminación completa de imágenes en BD/disco, variaciones y producto
     const allImagenes = existing.variaciones.flatMap((v) => v.imagenes ?? []);
-    if (allImagenes.length > 0) {
-      await db
-        .delete(VariacionImagen)
-        .where(inArray(VariacionImagen.id, allImagenes.map((img) => img.id)));
-    }
+    await deleteImagenesRowsAndFiles(allImagenes);
     for (const v of existing.variaciones) {
       await db.delete(Variacion).where(eq(Variacion.id, v.id));
     }
     await db.delete(Producto).where(eq(Producto.id, id));
-    await Promise.all(allImagenes.map((img) => removeDiskFileIfPresent(img.url)));
 
     return {
       id,

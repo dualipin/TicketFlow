@@ -56,7 +56,7 @@ export const PosVariationSelectorDialog: React.FC<PosVariationSelectorDialogProp
                   onSelectVariacion(toVariacionWithProducto(producto, v));
                   onClose();
                 }}
-                className={`p-3 rounded-xl border text-left flex flex-col gap-2.5 transition-colors ${
+                className={`p-3 rounded-xl border text-left flex flex-col gap-2.5 motion-safe:transition-colors ${
                   agotado
                     ? 'opacity-50 cursor-not-allowed bg-muted/40 border-border'
                     : 'bg-card hover:border-foreground/30 cursor-pointer border-border'

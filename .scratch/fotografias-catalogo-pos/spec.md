@@ -1,6 +1,6 @@
 # Spec: Fotografías de Catálogo por Variación y Tarjetas Agrupadas con Carrusel en POS
 
-Status: ready-for-agent
+Status: completed
 
 ## Problem Statement
 

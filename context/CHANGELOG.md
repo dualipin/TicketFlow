@@ -15,6 +15,7 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 - Helpers de servidor `apps/server/src/app.ts` (`createApp`, `registerErrorHandler`) y `apps/server/src/lib/validate.ts` (`throwOnValidationError`).
 - Documentación estructurada del proyecto: `GLOSSARY.md`, `docs/adr/` (`0001`–`0003`), `README.md` raíz, `context/CHANGELOG.md` y especificación técnica completa en `context/spec.md`.
 - ADR-0004 (`docs/adr/0004-variation-owned-catalog-photos-and-grouped-pos.md`) y actualización de `Variación` en `GLOSSARY.md` definiendo fotografías de catálogo por `Variación`, captura compatible con iOS Safari y agrupación de tarjetas por `Producto` con carrusel en el POS.
+- Tabla `VariacionImagen`, endpoints `/api/inventario/imagenes` (almacenamiento en `<UPLOADS_DIR>/productos/`), validación de 1..5 fotos por `Variación` en Productos físicos, compresión con fallback a JPEG para iOS Safari, miniaturas en Inventario y Carrito del POS, y catálogo agrupado por `Producto` con selector rápido de `Variación` y carrusel automático en hover (`pointerType === "mouse"`, `prefers-reduced-motion`).
 
 ### Changed
 - Reorganización del monorepo: `packages/backend` → `apps/server` (`@ticketflow/server`) y `packages/frontend` → `apps/web` (`@ticketflow/web`).

@@ -65,10 +65,12 @@ Los campos exactos de tablas y contratos residen en [schema.ts](../packages/db/s
   - Límites y MIME permitidos definidos en `ADJUNTO_LIMITS` y `ALLOWED_MIME_TYPES` (`@ticketflow/shared`).
   - Almacenamiento en disco local con soporte HTTP `Range` (audio/video) y validación anti path-traversal en `/uploads/*`.
 - **Inventario (`/api/inventario`):**
-  - Modelo `Categoria` → `Producto` → `Variación` (SKU `codigo` único global).
+  - Modelo `Categoria` → `Producto` → `Variación` (SKU `codigo` único global) → `VariacionImagen` (hasta 5 fotografías por `Variación`, `orden = 0` como portada, almacenadas en `<UPLOADS_DIR>/productos/`).
+  - Obligatoriedad de fotografías ([ADR-0004](../docs/adr/0004-variation-owned-catalog-photos-and-grouped-pos.md)): al menos 1 fotografía por `Variación` en Productos físicos al crear o editar; opcional en Servicios.
   - Un **Servicio** (`esServicio = 1`) nunca descuenta `stock`.
-  - Eliminación segura: borrado físico si la Variación nunca se ha vendido; archivado (`activo = 0`) si tiene historial en `VentaDetalle`, con endpoint de reactivación.
+  - Eliminación segura: borrado físico (incluyendo archivos de imágenes en disco) si la Variación nunca se ha vendido; archivado (`activo = 0`) si tiene historial en `VentaDetalle` conservando sus fotografías intactas, con endpoint de reactivación.
 - **Punto de Venta (`/api/pos`):**
+  - Catálogo agrupado en una tarjeta por `Producto` con carrusel automático en hover (`pointerType === "mouse"`, `prefers-reduced-motion`) y selector rápido de `Variación` cuando existen ≥ 2 opciones, manteniendo adición directa en 1 clic para productos simples/servicios y por escaneo exacto de SKU.
   - Transacción síncrona `bun:sqlite`: crea `Venta`, inserta `VentaDetalle` sellando `precioUnit` ([ADR-0003](../docs/adr/0003-workshop-trust-credit-and-sealed-sale-prices.md)) y descuenta `stock` únicamente cuando `!esServicio`.
   - En `Pago Mixto`, `montoEfectivo + montoTarjeta` debe cuadrar con el total (`tolerancia <= 0.01`).
 - **Corte de Caja y Arqueo (`/api/corte-caja`):**

@@ -654,3 +654,408 @@ describe("Inventario Module - Fotografías de Catálogo (Ticket 01)", () => {
     expect(delLastRes.status).toBe(400);
   });
 });
+
+describe("Inventario Module - Edición de Fotos, Portada y Ciclo de Vida en Disco (Ticket 02)", () => {
+  it("PUT /api/inventario/productos/:id updates portada order, links new images, and deletes removed files from disk", async () => {
+    const catRes = await app.request("/api/inventario/categorias", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nombre: `Cat EditImg ${Date.now()}` }),
+    });
+    const cat = await catRes.json();
+
+    const img1 = await uploadTestImage("orig-1.webp");
+    const img2 = await uploadTestImage("orig-2.webp");
+    const img1Path = join(tempUploadsDir, "productos", img1.url.replace("/uploads/productos/", ""));
+    const img2Path = join(tempUploadsDir, "productos", img2.url.replace("/uploads/productos/", ""));
+
+    const createRes = await app.request("/api/inventario/productos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        categoriaId: cat.id,
+        nombre: "Funda MagSafe",
+        esServicio: 0,
+        codigo: `SKU-EDITIMG-${Date.now()}`,
+        precioBase: 250,
+        stock: 6,
+        imagenIds: [img1.id, img2.id],
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = await createRes.json();
+    const varId = created.variaciones[0].id;
+
+    const img3 = await uploadTestImage("new-portada.webp");
+    const img3Path = join(tempUploadsDir, "productos", img3.url.replace("/uploads/productos/", ""));
+
+    // Replace img1 with img3 and make img3 portada (index 0)
+    const updateRes = await app.request(`/api/inventario/productos/${created.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        variaciones: [
+          {
+            id: varId,
+            nombre: "Estándar",
+            codigo: created.variaciones[0].codigo,
+            precioBase: 260,
+            stock: 6,
+            imagenIds: [img3.id, img2.id],
+          },
+        ],
+      }),
+    });
+    expect(updateRes.status).toBe(200);
+    const updated = await updateRes.json();
+    expect(updated.variaciones[0].imagenes.map((i: { id: number }) => i.id)).toEqual([
+      img3.id,
+      img2.id,
+    ]);
+    expect(updated.variaciones[0].imagenes.map((i: { orden: number }) => i.orden)).toEqual([0, 1]);
+
+    // img1 removed from DB and disk; img2 and img3 remain on disk
+    expect(existsSync(img1Path)).toBe(false);
+    expect(existsSync(img2Path)).toBe(true);
+    expect(existsSync(img3Path)).toBe(true);
+
+    const checkDeleted = await app.request(`/api/inventario/imagenes/${img1.id}`, {
+      method: "DELETE",
+    });
+    expect(checkDeleted.status).toBe(404);
+  });
+
+  it("PUT /api/inventario/productos/:id enforces >= 1 photo on legacy/Servicio->Físico and allows 0..5 on Físico->Servicio", async () => {
+    const catRes = await app.request("/api/inventario/categorias", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nombre: `Cat Trans ${Date.now()}` }),
+    });
+    const cat = await catRes.json();
+
+    // Create a Servicio without photos
+    const srvRes = await app.request("/api/inventario/productos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        categoriaId: cat.id,
+        nombre: "Instalación Cristal",
+        esServicio: 1,
+        codigo: `SRV-TRANS-${Date.now()}`,
+        precioBase: 100,
+      }),
+    });
+    expect(srvRes.status).toBe(201);
+    const srv = await srvRes.json();
+    const varId = srv.variaciones[0].id;
+
+    // Convert Servicio -> Físico without photos -> 400
+    const failConvert = await app.request(`/api/inventario/productos/${srv.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        esServicio: 0,
+        variaciones: [
+          {
+            id: varId,
+            nombre: "Estándar",
+            codigo: srv.variaciones[0].codigo,
+            precioBase: 100,
+            stock: 10,
+            imagenIds: [],
+          },
+        ],
+      }),
+    });
+    expect(failConvert.status).toBe(400);
+
+    // Convert Servicio -> Físico with 1 photo -> 200
+    const img = await uploadTestImage("cristal.webp");
+    const imgPath = join(tempUploadsDir, "productos", img.url.replace("/uploads/productos/", ""));
+    const okConvert = await app.request(`/api/inventario/productos/${srv.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        esServicio: 0,
+        variaciones: [
+          {
+            id: varId,
+            nombre: "Estándar",
+            codigo: srv.variaciones[0].codigo,
+            precioBase: 100,
+            stock: 10,
+            imagenIds: [img.id],
+          },
+        ],
+      }),
+    });
+    expect(okConvert.status).toBe(200);
+    const asPhysical = await okConvert.json();
+    expect(asPhysical.esServicio).toBe(0);
+    expect(asPhysical.variaciones[0].imagenes).toHaveLength(1);
+    expect(existsSync(imgPath)).toBe(true);
+
+    // Convert back Físico -> Servicio removing photo -> 200 and deletes disk file
+    const backToSrv = await app.request(`/api/inventario/productos/${srv.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        esServicio: 1,
+        variaciones: [
+          {
+            id: varId,
+            nombre: "Servicio Estándar",
+            codigo: srv.variaciones[0].codigo,
+            precioBase: 100,
+            stock: 0,
+            imagenIds: [],
+          },
+        ],
+      }),
+    });
+    expect(backToSrv.status).toBe(200);
+    const asSrvAgain = await backToSrv.json();
+    expect(asSrvAgain.esServicio).toBe(1);
+    expect(asSrvAgain.variaciones[0].imagenes).toHaveLength(0);
+    expect(existsSync(imgPath)).toBe(false);
+  });
+
+  it("PUT /api/inventario/productos/:id rejects foreign imagenIds and deletes disk files of removed Variación", async () => {
+    const catRes = await app.request("/api/inventario/categorias", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nombre: `Cat Foreign ${Date.now()}` }),
+    });
+    const cat = await catRes.json();
+
+    const imgOther = await uploadTestImage("other-prod.webp");
+    const otherProdRes = await app.request("/api/inventario/productos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        categoriaId: cat.id,
+        nombre: "Otro Producto",
+        esServicio: 0,
+        codigo: `SKU-OTHER-${Date.now()}`,
+        precioBase: 50,
+        stock: 2,
+        imagenIds: [imgOther.id],
+      }),
+    });
+    expect(otherProdRes.status).toBe(201);
+
+    const imgV1 = await uploadTestImage("v1-keep.webp");
+    const imgV2 = await uploadTestImage("v2-drop.webp");
+    const imgV2Path = join(tempUploadsDir, "productos", imgV2.url.replace("/uploads/productos/", ""));
+
+    const multiRes = await app.request("/api/inventario/productos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        categoriaId: cat.id,
+        nombre: "Funda Multi",
+        esServicio: 0,
+        variaciones: [
+          {
+            nombre: "Negra",
+            codigo: `SKU-MV1-${Date.now()}`,
+            precioBase: 100,
+            stock: 3,
+            imagenIds: [imgV1.id],
+          },
+          {
+            nombre: "Azul",
+            codigo: `SKU-MV2-${Date.now()}`,
+            precioBase: 100,
+            stock: 3,
+            imagenIds: [imgV2.id],
+          },
+        ],
+      }),
+    });
+    expect(multiRes.status).toBe(201);
+    const multi = await multiRes.json();
+    const v1 = multi.variaciones[0];
+
+    // Reject foreign imagenId (409)
+    const foreignRes = await app.request(`/api/inventario/productos/${multi.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        variaciones: [
+          {
+            id: v1.id,
+            nombre: v1.nombre,
+            codigo: v1.codigo,
+            precioBase: v1.precioBase,
+            stock: v1.stock,
+            imagenIds: [imgOther.id],
+          },
+        ],
+      }),
+    });
+    expect(foreignRes.status).toBe(409);
+    // imgV2 must NOT have been deleted when validation failed
+    expect(existsSync(imgV2Path)).toBe(true);
+
+    // Reject non-existent imagenId (400)
+    const missingRes = await app.request(`/api/inventario/productos/${multi.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        variaciones: [
+          {
+            id: v1.id,
+            nombre: v1.nombre,
+            codigo: v1.codigo,
+            precioBase: v1.precioBase,
+            stock: v1.stock,
+            imagenIds: [9999998],
+          },
+        ],
+      }),
+    });
+    expect(missingRes.status).toBe(400);
+
+    // Remove V2 without sales -> deletes V2's image from disk
+    const dropV2Res = await app.request(`/api/inventario/productos/${multi.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        variaciones: [
+          {
+            id: v1.id,
+            nombre: v1.nombre,
+            codigo: v1.codigo,
+            precioBase: v1.precioBase,
+            stock: v1.stock,
+            imagenIds: [imgV1.id],
+          },
+        ],
+      }),
+    });
+    expect(dropV2Res.status).toBe(200);
+    expect(existsSync(imgV2Path)).toBe(false);
+  });
+
+  it("DELETE /api/inventario/productos/:id preserves files on archive (and reactivar returns them) vs removes files on hard-delete", async () => {
+    const catRes = await app.request("/api/inventario/categorias", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nombre: `Cat Lifecycle ${Date.now()}` }),
+    });
+    const cat = await catRes.json();
+
+    // 1. Archive with sales preserves disk file & reactivar returns it
+    const imgArch = await uploadTestImage("arch-keep.webp");
+    const imgArchPath = join(
+      tempUploadsDir,
+      "productos",
+      imgArch.url.replace("/uploads/productos/", "")
+    );
+    const prodArchRes = await app.request("/api/inventario/productos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        categoriaId: cat.id,
+        nombre: "Producto Con Venta Foto",
+        esServicio: 0,
+        codigo: `SKU-ARCHF-${Date.now()}`,
+        precioBase: 120,
+        stock: 5,
+        imagenIds: [imgArch.id],
+      }),
+    });
+    const prodArch = await prodArchRes.json();
+    const archVarId = prodArch.variaciones[0].id;
+
+    const [venta] = await db
+      .insert(Venta)
+      .values({ usuarioId: 1, total: 120, metodoPago: "EFECTIVO" })
+      .returning();
+    await db.insert(VentaDetalle).values({
+      ventaId: venta.id,
+      variacionId: archVarId,
+      cantidad: 1,
+      precioUnit: 120,
+      subtotal: 120,
+    });
+
+    const archDelRes = await app.request(`/api/inventario/productos/${prodArch.id}`, {
+      method: "DELETE",
+    });
+    expect(archDelRes.status).toBe(200);
+    const archDel = await archDelRes.json();
+    expect(archDel.archivado).toBe(true);
+    expect(archDel.eliminado).toBe(false);
+    expect(existsSync(imgArchPath)).toBe(true);
+
+    const reactRes = await app.request(`/api/inventario/productos/${prodArch.id}/reactivar`, {
+      method: "PATCH",
+    });
+    expect(reactRes.status).toBe(200);
+    const reactivated = await reactRes.json();
+    expect(reactivated.activo).toBe(1);
+    expect(reactivated.variaciones[0].imagenes.map((i: { id: number }) => i.id)).toEqual([
+      imgArch.id,
+    ]);
+
+    // 2. Hard-delete without sales removes all VariacionImagen rows and disk files
+    const imgHard1 = await uploadTestImage("hard-1.webp");
+    const imgHard2 = await uploadTestImage("hard-2.webp");
+    const hard1Path = join(
+      tempUploadsDir,
+      "productos",
+      imgHard1.url.replace("/uploads/productos/", "")
+    );
+    const hard2Path = join(
+      tempUploadsDir,
+      "productos",
+      imgHard2.url.replace("/uploads/productos/", "")
+    );
+    expect(existsSync(hard1Path)).toBe(true);
+    expect(existsSync(hard2Path)).toBe(true);
+
+    const prodHardRes = await app.request("/api/inventario/productos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        categoriaId: cat.id,
+        nombre: "Producto Hard Delete Fotos",
+        esServicio: 0,
+        variaciones: [
+          {
+            nombre: "V1",
+            codigo: `SKU-HD1-${Date.now()}`,
+            precioBase: 50,
+            stock: 2,
+            imagenIds: [imgHard1.id],
+          },
+          {
+            nombre: "V2",
+            codigo: `SKU-HD2-${Date.now()}`,
+            precioBase: 60,
+            stock: 2,
+            imagenIds: [imgHard2.id],
+          },
+        ],
+      }),
+    });
+    const prodHard = await prodHardRes.json();
+
+    const hardDelRes = await app.request(`/api/inventario/productos/${prodHard.id}`, {
+      method: "DELETE",
+    });
+    expect(hardDelRes.status).toBe(200);
+    const hardDel = await hardDelRes.json();
+    expect(hardDel.eliminado).toBe(true);
+    expect(hardDel.archivado).toBe(false);
+    expect(existsSync(hard1Path)).toBe(false);
+    expect(existsSync(hard2Path)).toBe(false);
+
+    const checkImgGone = await app.request(`/api/inventario/imagenes/${imgHard1.id}`, {
+      method: "DELETE",
+    });
+    expect(checkImgGone.status).toBe(404);
+  });
+});

@@ -1,4 +1,22 @@
-import type { CartItem, Cliente, MetodoPagoVenta, VariacionWithProducto } from '../../api/types.ts';
+import type {
+  CartItem,
+  Cliente,
+  MetodoPagoVenta,
+  ProductoWithDetails,
+  Variacion,
+  VariacionImagen,
+  VariacionWithProducto,
+} from '../../api/types.ts';
+
+export function getSortedImagenes(imagenes?: VariacionImagen[]): VariacionImagen[] {
+  if (!imagenes || imagenes.length === 0) return [];
+  return [...imagenes].sort((a, b) => a.orden - b.orden || a.id - b.id);
+}
+
+export function getVariationPortadaUrl(v: Pick<Variacion, 'imagenes'>): string | null {
+  const sorted = getSortedImagenes(v.imagenes);
+  return sorted[0]?.url ?? null;
+}
 
 /**
  * Calcula los totales globales del carrito de compra de manera determinista.
@@ -64,6 +82,7 @@ export function addItemToCart(
     cantidad: 1,
     stockActual: v.stock,
     isOfferPrice: false,
+    imagenUrl: getVariationPortadaUrl(v),
   };
 
   return [...cart, newItem];
@@ -238,4 +257,144 @@ export function deleteHeldCart(
   holdId: string
 ): HeldCart[] {
   return heldCarts.filter((c) => c.id !== holdId);
+}
+
+export interface CatalogFilterOptions {
+  tipoFilter: 'ALL' | 'FISICOS' | 'SERVICIOS';
+  categoriaId: number | 'ALL';
+  searchQuery: string;
+}
+
+/**
+ * Filtra productos activos del catálogo por tipo (físico/servicio), categoría y búsqueda
+ * en nombre, descripción o código/nombre de cualquiera de sus variaciones.
+ */
+export function filterCatalogProducts(
+  productos: ProductoWithDetails[],
+  { tipoFilter, categoriaId, searchQuery }: CatalogFilterOptions
+): ProductoWithDetails[] {
+  const q = searchQuery.trim().toLowerCase();
+
+  return productos.filter((p) => {
+    if (p.activo === 0) return false;
+
+    if (tipoFilter === 'FISICOS' && Boolean(p.esServicio)) return false;
+    if (tipoFilter === 'SERVICIOS' && !p.esServicio) return false;
+
+    if (categoriaId !== 'ALL' && p.categoriaId !== categoriaId) return false;
+
+    if (!q) return true;
+
+    if (p.nombre.toLowerCase().includes(q)) return true;
+    if (p.descripcion && p.descripcion.toLowerCase().includes(q)) return true;
+
+    return p.variaciones.some(
+      (v) =>
+        v.codigo.toLowerCase().includes(q) ||
+        v.nombre.toLowerCase().includes(q)
+    );
+  });
+}
+
+export interface ProductCatalogSummary {
+  portadaUrl: string | null;
+  minPrice: number;
+  maxPrice: number;
+  totalStock: number;
+  esServicio: boolean;
+  variacionesCount: number;
+  agotado: boolean;
+}
+
+/**
+ * Resume la información de un Producto agrupado para su tarjeta en el catálogo del POS.
+ */
+export function getProductCatalogSummary(
+  producto: ProductoWithDetails
+): ProductCatalogSummary {
+  const esServicio = Boolean(producto.esServicio);
+  const variaciones = producto.variaciones ?? [];
+  const variacionesCount = variaciones.length;
+
+  let portadaUrl: string | null = null;
+  for (const v of variaciones) {
+    const candidate = getVariationPortadaUrl(v);
+    if (candidate) {
+      portadaUrl = candidate;
+      break;
+    }
+  }
+
+  let minPrice = 0;
+  let maxPrice = 0;
+  let totalStock = 0;
+
+  if (variacionesCount > 0) {
+    minPrice = variaciones[0].precioBase;
+    maxPrice = variaciones[0].precioBase;
+    for (const v of variaciones) {
+      if (v.precioBase < minPrice) minPrice = v.precioBase;
+      if (v.precioBase > maxPrice) maxPrice = v.precioBase;
+      totalStock += v.stock;
+    }
+  }
+
+  const agotado =
+    !esServicio &&
+    (variacionesCount === 0 || variaciones.every((v) => v.stock <= 0));
+
+  return {
+    portadaUrl,
+    minPrice,
+    maxPrice,
+    totalStock,
+    esServicio,
+    variacionesCount,
+    agotado,
+  };
+}
+
+/**
+ * Convierte una Variación perteneciente a un ProductoWithDetails en VariacionWithProducto.
+ */
+export function toVariacionWithProducto(
+  producto: ProductoWithDetails,
+  variacion: Variacion
+): VariacionWithProducto {
+  return {
+    ...variacion,
+    producto: {
+      id: producto.id,
+      categoriaId: producto.categoriaId,
+      nombre: producto.nombre,
+      descripcion: producto.descripcion,
+      esServicio: producto.esServicio,
+      activo: producto.activo,
+      createdAt: producto.createdAt,
+      updatedAt: producto.updatedAt,
+    },
+  };
+}
+
+/**
+ * Busca coincidencia exacta (insensible a mayúsculas) de SKU en productos activos.
+ */
+export function findExactSkuVariacion(
+  productos: ProductoWithDetails[],
+  rawCode: string
+): VariacionWithProducto | null {
+  const code = rawCode.trim().toUpperCase();
+  if (!code) return null;
+
+  for (const p of productos) {
+    if (p.activo === 0) continue;
+    const matched = p.variaciones.find(
+      (v) => v.codigo.toUpperCase() === code
+    );
+    if (matched) {
+      return toVariacionWithProducto(p, matched);
+    }
+  }
+
+  return null;
 }

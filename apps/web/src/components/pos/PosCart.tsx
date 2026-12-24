@@ -19,7 +19,7 @@ import {
   EmptyTitle,
   EmptyDescription,
 } from '../ui/empty.tsx';
-import { ShoppingCart, Minus, Plus, Trash2, Tag, Clock, Play, X } from 'lucide-react';
+import { ShoppingCart, Minus, Plus, Trash2, Tag, Clock, Play, X, Package, Wrench } from 'lucide-react';
 
 interface PosCartProps {
   cart: CartItem[];
@@ -199,8 +199,24 @@ export const PosCart: React.FC<PosCartProps> = ({
               key={item.variacionId}
               className="p-3 rounded-xl border border-border/60 bg-card flex flex-col gap-2"
             >
-              {/* Fila 1: Título, SKU y eliminar */}
-              <div className="flex items-start justify-between gap-2">
+              {/* Fila 1: Miniatura, Título, SKU y eliminar */}
+              <div className="flex items-start justify-between gap-2.5">
+                {item.imagenUrl ? (
+                  <img
+                    src={item.imagenUrl}
+                    alt={`${item.productoNombre} - ${item.variacionNombre}`}
+                    className="size-10 rounded-lg border border-border object-cover shrink-0 bg-muted"
+                  />
+                ) : (
+                  <div className="size-10 rounded-lg border border-border bg-muted flex items-center justify-center text-muted-foreground shrink-0">
+                    {item.esServicio ? (
+                      <Wrench strokeWidth={1.75} className="size-4" />
+                    ) : (
+                      <Package strokeWidth={1.75} className="size-4" />
+                    )}
+                  </div>
+                )}
+
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium text-foreground truncate">
                     {item.productoNombre}

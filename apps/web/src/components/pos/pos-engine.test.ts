@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import type { CartItem, VariacionWithProducto } from '../../api/types.ts';
+import type {
+  CartItem,
+  ProductoWithDetails,
+  VariacionWithProducto,
+} from '../../api/types.ts';
 import {
   calculateCartTotals,
   addItemToCart,
@@ -11,6 +15,9 @@ import {
   holdCurrentCart,
   restoreHeldCart,
   deleteHeldCart,
+  filterCatalogProducts,
+  getProductCatalogSummary,
+  findExactSkuVariacion,
 } from './pos-engine.ts';
 
 const mockPhysicalVariacion: VariacionWithProducto = {
@@ -181,6 +188,38 @@ describe('POS Engine - Financial & Cart Domain Rules', () => {
       // Increment service
       const secondAdd = addItemToCart(updated, mockServiceVariacion);
       expect(secondAdd[0].cantidad).toBe(2);
+    });
+
+    it('populates imagenUrl from the first variation image ordered by orden, or null when absent', () => {
+      const withImages: VariacionWithProducto = {
+        ...mockPhysicalVariacion,
+        imagenes: [
+          {
+            id: 2,
+            variacionId: 10,
+            url: '/uploads/productos/secondary.webp',
+            nombreOriginal: 'secondary.webp',
+            mimeType: 'image/webp',
+            tamanoBytes: 1200,
+            orden: 1,
+          },
+          {
+            id: 1,
+            variacionId: 10,
+            url: '/uploads/productos/portada.webp',
+            nombreOriginal: 'portada.webp',
+            mimeType: 'image/webp',
+            tamanoBytes: 1000,
+            orden: 0,
+          },
+        ],
+      };
+
+      const withPhotoCart = addItemToCart([], withImages);
+      expect(withPhotoCart[0].imagenUrl).toBe('/uploads/productos/portada.webp');
+
+      const withoutPhotoCart = addItemToCart([], mockServiceVariacion);
+      expect(withoutPhotoCart[0].imagenUrl).toBeNull();
     });
   });
 
@@ -371,6 +410,238 @@ describe('POS Engine - Financial & Cart Domain Rules', () => {
 
       const remaining = deleteHeldCart(newHeldCarts, newHeldItem.id);
       expect(remaining).toHaveLength(0);
+    });
+  });
+
+  describe('Grouped Catalog & Barcode Lookup', () => {
+    const mockCatalog: ProductoWithDetails[] = [
+      {
+        id: 1,
+        categoriaId: 10,
+        nombre: 'Funda Silicona iPhone 15',
+        descripcion: 'Protección suave interior microfibra',
+        esServicio: 0,
+        activo: 1,
+        categoria: { id: 10, nombre: 'Accesorios', descripcion: null },
+        variaciones: [
+          {
+            id: 101,
+            productoId: 1,
+            codigo: 'FND-IP15-NEG',
+            nombre: 'Negro Mate',
+            precioBase: 250,
+            stock: 4,
+            imagenes: [
+              {
+                id: 1,
+                variacionId: 101,
+                url: '/uploads/productos/funda-negra-2.webp',
+                nombreOriginal: '2.webp',
+                mimeType: 'image/webp',
+                tamanoBytes: 1000,
+                orden: 1,
+              },
+              {
+                id: 2,
+                variacionId: 101,
+                url: '/uploads/productos/funda-negra-1.webp',
+                nombreOriginal: '1.webp',
+                mimeType: 'image/webp',
+                tamanoBytes: 1000,
+                orden: 0,
+              },
+            ],
+          },
+          {
+            id: 102,
+            productoId: 1,
+            codigo: 'FND-IP15-AZL',
+            nombre: 'Azul Marino',
+            precioBase: 280,
+            stock: 0,
+            imagenes: [],
+          },
+        ],
+      },
+      {
+        id: 2,
+        categoriaId: 20,
+        nombre: 'Cambio de Batería',
+        descripcion: 'Instalación de batería nueva en laboratorio',
+        esServicio: 1,
+        activo: 1,
+        categoria: { id: 20, nombre: 'Reparaciones', descripcion: null },
+        variaciones: [
+          {
+            id: 201,
+            productoId: 2,
+            codigo: 'SRV-BAT-01',
+            nombre: 'Mano de obra',
+            precioBase: 450,
+            stock: 0,
+            imagenes: [],
+          },
+        ],
+      },
+      {
+        id: 3,
+        categoriaId: 10,
+        nombre: 'Cable USB-C Archivado',
+        descripcion: 'Descontinuado',
+        esServicio: 0,
+        activo: 0,
+        categoria: { id: 10, nombre: 'Accesorios', descripcion: null },
+        variaciones: [
+          {
+            id: 301,
+            productoId: 3,
+            codigo: 'CBL-OLD',
+            nombre: 'Estándar',
+            precioBase: 120,
+            stock: 5,
+            imagenes: [],
+          },
+        ],
+      },
+    ];
+
+    describe('filterCatalogProducts', () => {
+      it('excludes archived products and filters by tipoFilter and categoriaId', () => {
+        const allActive = filterCatalogProducts(mockCatalog, {
+          tipoFilter: 'ALL',
+          categoriaId: 'ALL',
+          searchQuery: '',
+        });
+        expect(allActive.map((p) => p.id)).toEqual([1, 2]);
+
+        const fisicos = filterCatalogProducts(mockCatalog, {
+          tipoFilter: 'FISICOS',
+          categoriaId: 'ALL',
+          searchQuery: '',
+        });
+        expect(fisicos.map((p) => p.id)).toEqual([1]);
+
+        const servicios = filterCatalogProducts(mockCatalog, {
+          tipoFilter: 'SERVICIOS',
+          categoriaId: 'ALL',
+          searchQuery: '',
+        });
+        expect(servicios.map((p) => p.id)).toEqual([2]);
+
+        const byCategory = filterCatalogProducts(mockCatalog, {
+          tipoFilter: 'ALL',
+          categoriaId: 20,
+          searchQuery: '',
+        });
+        expect(byCategory.map((p) => p.id)).toEqual([2]);
+      });
+
+      it('matches searchQuery against producto nombre, descripcion, and variation codigo/nombre', () => {
+        expect(
+          filterCatalogProducts(mockCatalog, {
+            tipoFilter: 'ALL',
+            categoriaId: 'ALL',
+            searchQuery: '  microfibra ',
+          }).map((p) => p.id)
+        ).toEqual([1]);
+
+        expect(
+          filterCatalogProducts(mockCatalog, {
+            tipoFilter: 'ALL',
+            categoriaId: 'ALL',
+            searchQuery: 'fnd-ip15-azl',
+          }).map((p) => p.id)
+        ).toEqual([1]);
+
+        expect(
+          filterCatalogProducts(mockCatalog, {
+            tipoFilter: 'ALL',
+            categoriaId: 'ALL',
+            searchQuery: 'azul marino',
+          }).map((p) => p.id)
+        ).toEqual([1]);
+
+        expect(
+          filterCatalogProducts(mockCatalog, {
+            tipoFilter: 'ALL',
+            categoriaId: 'ALL',
+            searchQuery: 'batería',
+          }).map((p) => p.id)
+        ).toEqual([2]);
+      });
+    });
+
+    describe('getProductCatalogSummary', () => {
+      it('computes portadaUrl, price range, totalStock, and agotado=false when at least one variation has stock', () => {
+        const summary = getProductCatalogSummary(mockCatalog[0]);
+        expect(summary).toEqual({
+          portadaUrl: '/uploads/productos/funda-negra-1.webp',
+          minPrice: 250,
+          maxPrice: 280,
+          totalStock: 4,
+          esServicio: false,
+          variacionesCount: 2,
+          agotado: false,
+        });
+      });
+
+      it('falls back to another variation image when the first variation has no images and marks agotado=true only when all physical variations have 0 stock', () => {
+        const allOutOfStock: ProductoWithDetails = {
+          ...mockCatalog[0],
+          variaciones: [
+            { ...mockCatalog[0].variaciones[1], stock: 0, imagenes: [] },
+            {
+              ...mockCatalog[0].variaciones[0],
+              stock: 0,
+              imagenes: [
+                {
+                  id: 9,
+                  variacionId: 101,
+                  url: '/uploads/productos/fallback.webp',
+                  nombreOriginal: 'fallback.webp',
+                  mimeType: 'image/webp',
+                  tamanoBytes: 900,
+                  orden: 0,
+                },
+              ],
+            },
+          ],
+        };
+
+        const summary = getProductCatalogSummary(allOutOfStock);
+        expect(summary.portadaUrl).toBe('/uploads/productos/fallback.webp');
+        expect(summary.totalStock).toBe(0);
+        expect(summary.agotado).toBe(true);
+      });
+
+      it('never marks a service as agotado and returns null portadaUrl when no images exist', () => {
+        const summary = getProductCatalogSummary(mockCatalog[1]);
+        expect(summary).toEqual({
+          portadaUrl: null,
+          minPrice: 450,
+          maxPrice: 450,
+          totalStock: 0,
+          esServicio: true,
+          variacionesCount: 1,
+          agotado: false,
+        });
+      });
+    });
+
+    describe('findExactSkuVariacion', () => {
+      it('finds exact case-insensitive SKU match across active products and returns VariacionWithProducto', () => {
+        const match = findExactSkuVariacion(mockCatalog, '  fnd-ip15-azl ');
+        expect(match).not.toBeNull();
+        expect(match?.id).toBe(102);
+        expect(match?.producto.id).toBe(1);
+        expect(match?.producto.nombre).toBe('Funda Silicona iPhone 15');
+      });
+
+      it('ignores archived products and returns null for empty or partial codes', () => {
+        expect(findExactSkuVariacion(mockCatalog, 'CBL-OLD')).toBeNull();
+        expect(findExactSkuVariacion(mockCatalog, 'FND-IP15')).toBeNull();
+        expect(findExactSkuVariacion(mockCatalog, '   ')).toBeNull();
+      });
     });
   });
 });

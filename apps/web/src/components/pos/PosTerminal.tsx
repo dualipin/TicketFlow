@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { toast } from 'sonner';
-import { useCategorias, useVariaciones } from '../../queries/inventario/queries.ts';
+import { useCategorias, useProductos } from '../../queries/inventario/queries.ts';
 import { useCorteActivo } from '../../queries/corte-caja/queries.ts';
 import { useClientes } from '../../queries/clientes/queries.ts';
 import { useCreateVenta } from '../../queries/pos/mutations.ts';
@@ -9,6 +9,7 @@ import type {
   CartItem,
   Cliente,
   MetodoPagoVenta,
+  ProductoWithDetails,
   VariacionWithProducto,
 } from '../../api/types.ts';
 import {
@@ -22,9 +23,13 @@ import {
   holdCurrentCart,
   restoreHeldCart,
   deleteHeldCart,
+  filterCatalogProducts,
+  findExactSkuVariacion,
+  toVariacionWithProducto,
   type HeldCart,
 } from './pos-engine.ts';
 import { PosCatalog } from './PosCatalog.tsx';
+import { PosVariationSelectorDialog } from './PosVariationSelectorDialog.tsx';
 import { PosCart } from './PosCart.tsx';
 import { PosPaymentSection } from './PosPaymentSection.tsx';
 import { PosMobileCartSheet } from './PosMobileCartSheet.tsx';
@@ -41,7 +46,7 @@ export const PosTerminal: React.FC = () => {
   const { currentUser } = useAuth();
   const { data: corteActivoData } = useCorteActivo();
   const { data: categorias } = useCategorias();
-  const { data: variaciones, isLoading: isLoadingVars } = useVariaciones();
+  const { data: productos, isLoading: isLoadingProductos } = useProductos({ activo: 1 });
   const { data: clientes } = useClientes();
   const createVenta = useCreateVenta();
 
@@ -52,6 +57,8 @@ export const PosTerminal: React.FC = () => {
   const [isCustomerComboboxOpen, setIsCustomerComboboxOpen] = useState(false);
   const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
   const [saleSummary, setSaleSummary] = useState<PosSaleSummary | null>(null);
+  const [selectedProductoForSelector, setSelectedProductoForSelector] =
+    useState<ProductoWithDetails | null>(null);
 
   // Filtros de catálogo
   const [searchQuery, setSearchQuery] = useState('');
@@ -131,36 +138,15 @@ export const PosTerminal: React.FC = () => {
     !createVenta.isPending &&
     (metodoPago === 'MIXTO' ? splitValidation.isValid : efectivoSuficiente);
 
-  // Catálogo filtrado
-  const filteredVariaciones = useMemo(() => {
-    if (!variaciones) return [];
-    let list = variaciones;
-
-    // Filtro por tipo
-    if (tipoFilter === 'FISICOS') {
-      list = list.filter((v) => !v.producto.esServicio);
-    } else if (tipoFilter === 'SERVICIOS') {
-      list = list.filter((v) => Boolean(v.producto.esServicio));
-    }
-
-    // Filtro por categoría
-    if (selectedCategoriaId !== 'ALL') {
-      list = list.filter((v) => v.producto.categoriaId === selectedCategoriaId);
-    }
-
-    // Filtro por búsqueda
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      list = list.filter(
-        (v) =>
-          v.codigo.toLowerCase().includes(q) ||
-          v.nombre.toLowerCase().includes(q) ||
-          v.producto.nombre.toLowerCase().includes(q)
-      );
-    }
-
-    return list;
-  }, [variaciones, tipoFilter, selectedCategoriaId, searchQuery]);
+  // Catálogo agrupado por Producto y filtrado
+  const filteredProductos = useMemo(() => {
+    if (!productos) return [];
+    return filterCatalogProducts(productos, {
+      tipoFilter,
+      categoriaId: selectedCategoriaId,
+      searchQuery,
+    });
+  }, [productos, tipoFilter, selectedCategoriaId, searchQuery]);
 
   // Manejador para agregar ítem al carrito
   const handleAddToCart = useCallback((v: VariacionWithProducto) => {
@@ -169,17 +155,27 @@ export const PosTerminal: React.FC = () => {
     setCart((prev) => addItemToCart(prev, v));
   }, []);
 
+  // Manejador al hacer clic en una tarjeta de Producto en el catálogo
+  const handleSelectProducto = useCallback(
+    (producto: ProductoWithDetails) => {
+      if (producto.variaciones.length === 1) {
+        handleAddToCart(toVariacionWithProducto(producto, producto.variaciones[0]));
+        return;
+      }
+      if (producto.variaciones.length > 1) {
+        setSelectedProductoForSelector(producto);
+      }
+    },
+    [handleAddToCart]
+  );
+
   // Lector de código de barras: auto-adición al presionar Enter con SKU exacto
   const handleBarcodeKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      const code = searchQuery.trim().toUpperCase();
-      if (!code || !variaciones) return;
+      if (!productos) return;
 
-      const matchedVar = variaciones.find(
-        (v) => v.codigo.toUpperCase() === code
-      );
-
+      const matchedVar = findExactSkuVariacion(productos, searchQuery);
       if (matchedVar) {
         handleAddToCart(matchedVar);
         setSearchQuery('');
@@ -551,7 +547,7 @@ export const PosTerminal: React.FC = () => {
 
       {/* Layout Principal: Dos Columnas (Catálogo a la izquierda, Carrito a la derecha) */}
       <div className="grid gap-6 lg:grid-cols-12 items-start">
-        {/* COLUMNA IZQUIERDA: Catálogo de Variaciones y Servicios (7 cols) */}
+        {/* COLUMNA IZQUIERDA: Catálogo de Productos y Servicios (7 cols) */}
         <div className="min-w-0 lg:col-span-7">
           <PosCatalog
             searchInputRef={searchInputRef}
@@ -563,9 +559,9 @@ export const PosTerminal: React.FC = () => {
             categorias={categorias}
             selectedCategoriaId={selectedCategoriaId}
             onSelectCategoria={setSelectedCategoriaId}
-            isLoading={isLoadingVars}
-            variaciones={filteredVariaciones}
-            onAddToCart={handleAddToCart}
+            isLoading={isLoadingProductos}
+            productos={filteredProductos}
+            onSelectProducto={handleSelectProducto}
           />
         </div>
 
@@ -600,6 +596,14 @@ export const PosTerminal: React.FC = () => {
         isOpen={isCreateClienteOpen}
         onClose={() => setIsCreateClienteOpen(false)}
         onCreated={(newCl) => setSelectedCliente(newCl)}
+      />
+
+      {/* Modal de Selector Rápido de Variación */}
+      <PosVariationSelectorDialog
+        producto={selectedProductoForSelector}
+        isOpen={selectedProductoForSelector !== null}
+        onClose={() => setSelectedProductoForSelector(null)}
+        onSelectVariacion={handleAddToCart}
       />
 
       {/* Modal de Cierre de Venta con Cambio y Comprobante */}

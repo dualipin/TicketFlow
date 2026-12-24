@@ -60,4 +60,5 @@ export interface CartItem {
   cantidad: number;
   stockActual: number;
   isOfferPrice?: boolean;
+  imagenUrl?: string | null;
 }

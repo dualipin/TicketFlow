@@ -14,6 +14,7 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 - `tsconfig.base.json` y scripts nativos de Bun en el `package.json` raíz (`dev`, `build`, `test`, `lint`, `db:*`).
 - Helpers de servidor `apps/server/src/app.ts` (`createApp`, `registerErrorHandler`) y `apps/server/src/lib/validate.ts` (`throwOnValidationError`).
 - Documentación estructurada del proyecto: `GLOSSARY.md`, `docs/adr/` (`0001`–`0003`), `README.md` raíz, `context/CHANGELOG.md` y especificación técnica completa en `context/spec.md`.
+- ADR-0004 (`docs/adr/0004-variation-owned-catalog-photos-and-grouped-pos.md`) y actualización de `Variación` en `GLOSSARY.md` definiendo fotografías de catálogo por `Variación`, captura compatible con iOS Safari y agrupación de tarjetas por `Producto` con carrusel en el POS.
 
 ### Changed
 - Reorganización del monorepo: `packages/backend` → `apps/server` (`@ticketflow/server`) y `packages/frontend` → `apps/web` (`@ticketflow/web`).

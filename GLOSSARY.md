@@ -17,7 +17,7 @@ Entrada del catálogo comercial que agrupa artículos físicos o servicios bajo 
 _Avoid_: Artículo, ítem
 
 **Variación**:
-Unidad vendible concreta de un Producto, con código SKU único, precio base y existencias.
+Unidad vendible concreta de un Producto, con código SKU único, precio base, existencias y sus fotografías de catálogo (obligatorias en Productos físicos).
 _Avoid_: Variante, SKU (como sustituto de la entidad)
 
 **Servicio**:

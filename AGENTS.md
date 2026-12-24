@@ -13,7 +13,7 @@ Consulta estos documentos según la rama de trabajo (no dupliques su contenido):
 | [context/spec.md](context/spec.md) | Arquitectura del monorepo, límites entre paquetes, invariantes de dominio y roadmap. Leer antes de diseñar o modificar flujos transversales. |
 | [context/CHANGELOG.md](context/CHANGELOG.md) | Registro de cambios notables en especificación, contratos o arquitectura (formato Keep a Changelog). **Actualizar** ante cambios relevantes. |
 | [GLOSSARY.md](GLOSSARY.md) | Vocabulario canónico del dominio (`Ticket`, `Venta`, `Corte de Caja`, `Variación`, etc.). Usar estos términos exactamente en código, issues y docs. |
-| [docs/adr/](docs/adr/) | Decisiones arquitectónicas aceptadas (`0001`–`0003`). Respetar o señalar explícitamente si una tarea requiere reabrirlas. |
+| [docs/adr/](docs/adr/) | Decisiones arquitectónicas aceptadas (`0001`–`0004`). Respetar o señalar explícitamente si una tarea requiere reabrirlas. |
 | [PRODUCT.md](PRODUCT.md) | Propósito del producto, usuarios y principios operativos. |
 | [DESIGN.md](DESIGN.md) | Sistema de diseño global (tokens OKLCH, tipografía, layout, shadcn/Base UI) para `apps/web` y futuras interfaces como `apps/portal`. |
 | `docs/agents/` | Convenciones de issue tracker local ([issue-tracker.md](docs/agents/issue-tracker.md)), [triage-labels.md](docs/agents/triage-labels.md) y [domain.md](docs/agents/domain.md). |

@@ -1,5 +1,6 @@
 import React, { memo } from 'react';
-import type { Categoria, VariacionWithProducto } from '../../api/types.ts';
+import type { Categoria, ProductoWithDetails } from '../../api/types.ts';
+import { getProductCatalogSummary } from './pos-engine.ts';
 import { Card, CardContent } from '../ui/card.tsx';
 import { Button } from '../ui/button.tsx';
 import { Badge } from '../ui/badge.tsx';
@@ -17,40 +18,89 @@ import {
   EmptyTitle,
   EmptyDescription,
 } from '../ui/empty.tsx';
-import { Barcode, Store, Wrench, Plus, PackageX, X } from 'lucide-react';
+import {
+  Barcode,
+  Store,
+  Wrench,
+  Plus,
+  Layers,
+  Package,
+  PackageX,
+  X,
+} from 'lucide-react';
 
-interface CatalogItemCardProps {
-  variacion: VariacionWithProducto;
-  onAddToCart: (v: VariacionWithProducto) => void;
+interface CatalogProductCardProps {
+  producto: ProductoWithDetails;
+  onSelectProducto: (p: ProductoWithDetails) => void;
 }
 
-export const CatalogItemCard = memo(function CatalogItemCard({
-  variacion,
-  onAddToCart,
-}: CatalogItemCardProps) {
-  const esServicio = Boolean(variacion.producto.esServicio);
-  const agotado = !esServicio && variacion.stock <= 0;
+export const CatalogProductCard = memo(function CatalogProductCard({
+  producto,
+  onSelectProducto,
+}: CatalogProductCardProps) {
+  const {
+    portadaUrl,
+    minPrice,
+    maxPrice,
+    totalStock,
+    esServicio,
+    variacionesCount,
+    agotado,
+  } = getProductCatalogSummary(producto);
+
+  const isMulti = variacionesCount > 1;
+  const singleVar = variacionesCount === 1 ? producto.variaciones[0] : null;
+  const priceLabel =
+    minPrice === maxPrice
+      ? `$${minPrice.toFixed(2)}`
+      : `$${minPrice.toFixed(2)} - $${maxPrice.toFixed(2)}`;
 
   return (
     <button
       type="button"
-      onClick={() => onAddToCart(variacion)}
+      onClick={() => onSelectProducto(producto)}
       disabled={agotado}
-      className={`p-3.5 rounded-xl border text-left flex flex-col justify-between transition-all group relative ${
+      className={`p-3 rounded-xl border text-left flex flex-col justify-between gap-2.5 transition-colors group relative ${
         agotado
-          ? 'opacity-50 cursor-not-allowed bg-muted/20 border-border/40'
-          : 'bg-card hover:border-primary/50 active:scale-[0.98] cursor-pointer border-border'
+          ? 'opacity-50 cursor-not-allowed bg-muted/30 border-border'
+          : 'bg-card hover:border-foreground/30 active:scale-[0.98] cursor-pointer border-border'
       }`}
     >
-      <div>
-        <div className="flex items-center justify-between gap-1.5 mb-1.5">
-          <span className="text-xs font-mono text-muted-foreground truncate">
-            {variacion.codigo}
+      <div className="flex flex-col gap-2 w-full">
+        {/* Portada de Producto o Placeholder limpio */}
+        <div className="relative aspect-video w-full rounded-lg border border-border bg-muted overflow-hidden flex items-center justify-center text-muted-foreground">
+          {portadaUrl ? (
+            <img
+              src={portadaUrl}
+              alt={producto.nombre}
+              loading="lazy"
+              className="size-full object-cover"
+            />
+          ) : esServicio ? (
+            <Wrench strokeWidth={1.5} className="size-6" />
+          ) : (
+            <Package strokeWidth={1.5} className="size-6" />
+          )}
+
+          {isMulti && (
+            <Badge
+              variant="secondary"
+              className="absolute bottom-1.5 right-1.5 text-xs px-1.5 py-0 h-5 bg-popover/90 text-foreground border border-border"
+            >
+              {variacionesCount} opc.
+            </Badge>
+          )}
+        </div>
+
+        {/* Metadatos y Estado */}
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="text-xs font-mono tabular-nums text-muted-foreground truncate">
+            {singleVar ? singleVar.codigo : producto.categoria?.nombre ?? 'Catálogo'}
           </span>
           {esServicio ? (
             <Badge
-              variant="outline"
-              className="text-xs px-2 py-0 bg-primary/10 text-primary border-primary/20 shrink-0 font-semibold h-5"
+              variant="secondary"
+              className="text-xs px-2 py-0 shrink-0 h-5"
             >
               Servicio
             </Badge>
@@ -63,25 +113,33 @@ export const CatalogItemCard = memo(function CatalogItemCard({
               variant="secondary"
               className="text-xs px-2 py-0 text-muted-foreground shrink-0 h-5"
             >
-              {variacion.stock} disp.
+              {totalStock} disp.
             </Badge>
           )}
         </div>
 
-        <div className="font-semibold text-sm text-foreground line-clamp-1 group-hover:text-primary transition-colors">
-          {variacion.producto.nombre}
-        </div>
-        <div className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
-          {variacion.nombre}
+        <div className="flex flex-col gap-0.5">
+          <div className="font-medium text-sm text-foreground line-clamp-1">
+            {producto.nombre}
+          </div>
+          <div className="text-xs text-muted-foreground line-clamp-1">
+            {singleVar
+              ? singleVar.nombre
+              : `${variacionesCount} variaciones disponibles`}
+          </div>
         </div>
       </div>
 
-      <div className="mt-3 pt-2.5 border-t border-border/40 flex items-center justify-between">
-        <span className="text-base font-medium font-mono tabular-nums text-foreground">
-          ${variacion.precioBase.toFixed(2)}
+      <div className="pt-2 border-t border-border flex items-center justify-between gap-2 w-full">
+        <span className="text-sm font-medium font-mono tabular-nums text-foreground truncate">
+          {priceLabel}
         </span>
-        <div className="size-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center opacity-80 group-hover:opacity-100 group-hover:bg-primary group-hover:text-primary-foreground transition-all">
-          <Plus className="size-4" />
+        <div className="size-7 rounded-lg bg-muted text-foreground flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors shrink-0">
+          {isMulti ? (
+            <Layers strokeWidth={1.75} className="size-3.5" />
+          ) : (
+            <Plus strokeWidth={1.75} className="size-4" />
+          )}
         </div>
       </div>
     </button>
@@ -99,8 +157,8 @@ interface PosCatalogProps {
   selectedCategoriaId: number | 'ALL';
   onSelectCategoria: (id: number | 'ALL') => void;
   isLoading: boolean;
-  variaciones: VariacionWithProducto[];
-  onAddToCart: (v: VariacionWithProducto) => void;
+  productos: ProductoWithDetails[];
+  onSelectProducto: (p: ProductoWithDetails) => void;
 }
 
 export const PosCatalog: React.FC<PosCatalogProps> = ({
@@ -114,8 +172,8 @@ export const PosCatalog: React.FC<PosCatalogProps> = ({
   selectedCategoriaId,
   onSelectCategoria,
   isLoading,
-  variaciones,
-  onAddToCart,
+  productos,
+  onSelectProducto,
 }) => {
   return (
     <div className="flex flex-col gap-4">
@@ -193,7 +251,7 @@ export const PosCatalog: React.FC<PosCatalogProps> = ({
             </div>
 
             <span className="text-xs text-muted-foreground">
-              {variaciones.length} artículos
+              {productos.length} {productos.length === 1 ? 'producto' : 'productos'}
             </span>
           </div>
 
@@ -226,19 +284,19 @@ export const PosCatalog: React.FC<PosCatalogProps> = ({
         </CardContent>
       </Card>
 
-      {/* Grid de Artículos */}
+      {/* Grid de Productos */}
       {isLoading ? (
         <div className="p-12 flex flex-col items-center justify-center gap-2">
           <Spinner className="size-6 text-primary" />
           <span className="text-xs text-muted-foreground">Cargando catálogo...</span>
         </div>
-      ) : variaciones.length === 0 ? (
+      ) : productos.length === 0 ? (
         <Empty className="py-12">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <PackageX className="size-5" />
             </EmptyMedia>
-            <EmptyTitle>No se encontraron artículos</EmptyTitle>
+            <EmptyTitle>No se encontraron productos</EmptyTitle>
             <EmptyDescription>
               Intenta cambiar los filtros de categoría o buscar con otro término.
             </EmptyDescription>
@@ -246,11 +304,11 @@ export const PosCatalog: React.FC<PosCatalogProps> = ({
         </Empty>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {variaciones.map((v) => (
-            <CatalogItemCard
-              key={v.id}
-              variacion={v}
-              onAddToCart={onAddToCart}
+          {productos.map((p) => (
+            <CatalogProductCard
+              key={p.id}
+              producto={p}
+              onSelectProducto={onSelectProducto}
             />
           ))}
         </div>

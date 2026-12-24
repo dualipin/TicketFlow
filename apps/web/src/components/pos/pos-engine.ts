@@ -398,3 +398,74 @@ export function findExactSkuVariacion(
 
   return null;
 }
+
+export interface ProductCarouselSlide {
+  url: string;
+  variacionNombre: string | null;
+}
+
+/**
+ * Construye los slides del carrusel para una tarjeta de Producto en el POS:
+ * - Producto con >= 2 variaciones: una portada por cada variación que tenga al menos 1 foto.
+ * - Producto con 1 variación (simple o servicio): todas sus fotos ordenadas por orden ASC, id ASC.
+ * - Producto legado o servicio sin fotos: arreglo vacío.
+ */
+export function getProductCarouselSlides(
+  producto: ProductoWithDetails
+): ProductCarouselSlide[] {
+  const variaciones = producto.variaciones ?? [];
+  if (variaciones.length === 0) return [];
+
+  if (variaciones.length >= 2) {
+    const slides: ProductCarouselSlide[] = [];
+    for (const v of variaciones) {
+      const portada = getVariationPortadaUrl(v);
+      if (portada) {
+        slides.push({ url: portada, variacionNombre: v.nombre });
+      }
+    }
+    return slides;
+  }
+
+  return getSortedImagenes(variaciones[0].imagenes).map((img) => ({
+    url: img.url,
+    variacionNombre: null,
+  }));
+}
+
+export interface CarouselHoverGateInput {
+  slideCount: number;
+  pointerType: string;
+  canHover: boolean;
+  prefersReducedMotion: boolean;
+}
+
+/**
+ * Habilita el carrusel automático en hover únicamente para mouse real en dispositivos
+ * con capacidad de hover fino, más de 1 slide y sin preferencia de movimiento reducido.
+ */
+export function shouldActivateCarouselHover({
+  slideCount,
+  pointerType,
+  canHover,
+  prefersReducedMotion,
+}: CarouselHoverGateInput): boolean {
+  return (
+    slideCount > 1 &&
+    pointerType === 'mouse' &&
+    canHover &&
+    !prefersReducedMotion
+  );
+}
+
+/**
+ * Calcula el siguiente índice cíclico del carrusel, devolviendo 0 cuando hay <= 1 slide.
+ */
+export function getNextCarouselIndex(
+  currentIndex: number,
+  slideCount: number
+): number {
+  if (slideCount <= 1) return 0;
+  const safeIndex = currentIndex < 0 ? 0 : currentIndex;
+  return (safeIndex + 1) % slideCount;
+}

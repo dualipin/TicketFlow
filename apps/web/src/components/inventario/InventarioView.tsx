@@ -33,6 +33,7 @@ import {
   Boxes,
   Barcode,
   Layers,
+  Image as ImageIcon,
   Archive,
   AlertTriangle,
   Pencil,
@@ -302,6 +303,9 @@ export const InventarioView: React.FC = () => {
                   const maxPrice = prod.variaciones?.length
                     ? Math.max(...prod.variaciones.map((v) => v.precioBase))
                     : 0;
+                  const prodPortada = prod.variaciones?.find(
+                    (v) => v.imagenes && v.imagenes.length > 0
+                  )?.imagenes?.[0];
 
                   return (
                     <tr
@@ -310,15 +314,30 @@ export const InventarioView: React.FC = () => {
                     >
                       {/* Artículo */}
                       <td className="py-3 px-4">
-                        <div className="flex flex-col gap-0.5">
-                          <span className="font-semibold text-foreground text-sm">
-                            {prod.nombre}
-                          </span>
-                          {prod.descripcion && (
-                            <span className="text-xs text-muted-foreground line-clamp-1">
-                              {prod.descripcion}
+                        <div className="flex items-center gap-3">
+                          <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                            {prodPortada ? (
+                              <img
+                                src={prodPortada.url}
+                                alt={prod.nombre}
+                                className="size-full object-cover"
+                              />
+                            ) : isServicio ? (
+                              <Wrench className="size-4 text-muted-foreground" strokeWidth={1.75} />
+                            ) : (
+                              <Package className="size-4 text-muted-foreground" strokeWidth={1.75} />
+                            )}
+                          </div>
+                          <div className="flex flex-col gap-0.5 min-w-0">
+                            <span className="font-medium text-foreground text-sm truncate">
+                              {prod.nombre}
                             </span>
-                          )}
+                            {prod.descripcion && (
+                              <span className="text-xs text-muted-foreground line-clamp-1">
+                                {prod.descripcion}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </td>
 
@@ -346,32 +365,49 @@ export const InventarioView: React.FC = () => {
                       {/* Variantes individuales con SKU, precio y stock */}
                       <td className="py-3 px-4">
                         <div className="flex flex-col gap-1.5 max-w-sm">
-                          {prod.variaciones?.map((v) => (
-                            <div
-                              key={v.id}
-                              className="flex items-center justify-between gap-2 p-1.5 rounded-md bg-muted/40 text-xs border border-border/50"
-                            >
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <span className="font-mono text-muted-foreground bg-background px-1.5 py-0.5 rounded text-xs border border-border flex items-center gap-1 shrink-0">
-                                  <Barcode className="size-3" />
-                                  {v.codigo}
-                                </span>
-                                <span className="text-foreground font-medium truncate">
-                                  {v.nombre}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-2 shrink-0 font-mono">
-                                <span className="text-foreground font-semibold">
-                                  ${v.precioBase.toFixed(2)}
-                                </span>
-                                {!isServicio && (
-                                  <span className="text-muted-foreground text-xs">
-                                    ({v.stock} uds)
+                          {prod.variaciones?.map((v) => {
+                            const varPortada = v.imagenes?.[0];
+                            return (
+                              <div
+                                key={v.id}
+                                className="flex items-center justify-between gap-2 p-1.5 rounded-md bg-muted/40 text-xs border border-border/50"
+                              >
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-background">
+                                    {varPortada ? (
+                                      <img
+                                        src={varPortada.url}
+                                        alt={v.nombre}
+                                        className="size-full object-cover"
+                                      />
+                                    ) : (
+                                      <ImageIcon
+                                        className="size-3.5 text-muted-foreground"
+                                        strokeWidth={1.75}
+                                      />
+                                    )}
+                                  </div>
+                                  <span className="font-mono text-muted-foreground bg-background px-1.5 py-0.5 rounded text-xs border border-border flex items-center gap-1 shrink-0">
+                                    <Barcode className="size-3" />
+                                    {v.codigo}
                                   </span>
-                                )}
+                                  <span className="text-foreground font-medium truncate">
+                                    {v.nombre}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0 font-mono">
+                                  <span className="text-foreground font-medium">
+                                    ${v.precioBase.toFixed(2)}
+                                  </span>
+                                  {!isServicio && (
+                                    <span className="text-muted-foreground text-xs">
+                                      ({v.stock} uds)
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </td>
 

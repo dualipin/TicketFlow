@@ -82,6 +82,17 @@ export const Variacion = sqliteTable("Variacion", {
   updatedAt: updatedAtCol(),
 });
 
+export const VariacionImagen = sqliteTable("VariacionImagen", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  variacionId: integer("variacionId"),
+  url: text("url").notNull(),
+  nombreOriginal: text("nombreOriginal").notNull(),
+  mimeType: text("mimeType").notNull(),
+  tamanoBytes: integer("tamanoBytes").notNull(),
+  orden: integer("orden").notNull().default(0),
+  createdAt: createdAtCol("createdAt"),
+});
+
 // 4. Módulo de Taller (Flujo Core)
 export const Ticket = sqliteTable("Ticket", {
   id: integer("id").primaryKey({ autoIncrement: true }),

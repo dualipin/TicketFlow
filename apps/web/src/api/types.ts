@@ -25,6 +25,7 @@ export type {
   Categoria,
   Producto,
   Variacion,
+  VariacionImagen,
   VariacionWithProducto,
   ProductoWithDetails,
   CreateCategoriaInput,

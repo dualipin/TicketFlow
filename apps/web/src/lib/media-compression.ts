@@ -198,3 +198,129 @@ export async function captureVideoFrameToFile(
     );
   });
 }
+
+export const CATALOG_IMAGE_MAX_DIMENSION = 1600;
+
+export function computeScaledImageDimensions(
+  width: number,
+  height: number,
+  maxDim: number = CATALOG_IMAGE_MAX_DIMENSION
+): { width: number; height: number } {
+  if (width <= 0 || height <= 0 || (width <= maxDim && height <= maxDim)) {
+    return { width, height };
+  }
+  if (width > height) {
+    return {
+      width: maxDim,
+      height: Math.round((height * maxDim) / width),
+    };
+  }
+  return {
+    width: Math.round((width * maxDim) / height),
+    height: maxDim,
+  };
+}
+
+export function resolveCanvasBlobFormat(
+  requestedMime: string,
+  actualBlobType: string | null | undefined
+): { mimeType: 'image/webp' | 'image/jpeg'; ext: 'webp' | 'jpg' } {
+  if (requestedMime === 'image/webp' && actualBlobType === 'image/webp') {
+    return { mimeType: 'image/webp', ext: 'webp' };
+  }
+  return { mimeType: 'image/jpeg', ext: 'jpg' };
+}
+
+function canvasToBlobAsync(
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+  quality: number
+): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), mimeType, quality);
+  });
+}
+
+/**
+ * Redimensiona (máx 1600 px) y comprime una fotografía de catálogo.
+ * Verifica el tipo MIME real del Blob generado y hace fallback automático a JPEG
+ * cuando iOS Safari degrada `image/webp` a `image/png`.
+ */
+export async function compressCatalogImageFile(file: File): Promise<File> {
+  if (!file.type.startsWith('image/')) {
+    return file;
+  }
+
+  return new Promise<File>((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = async () => {
+      URL.revokeObjectURL(objectUrl);
+
+      const { width, height } = computeScaledImageDimensions(
+        img.width,
+        img.height,
+        CATALOG_IMAGE_MAX_DIMENSION
+      );
+      const needsResize = width !== img.width || height !== img.height;
+      const needsCompress = file.size > MEDIA_LIMITS.IMAGE_COMPRESS_THRESHOLD_BYTES;
+      const isHeic = file.type === 'image/heic' || file.type === 'image/heif';
+
+      if (!needsResize && !needsCompress && !isHeic) {
+        resolve(file);
+        return;
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const baseName = file.name.replace(/\.[^/.]+$/, '') || `producto_${Date.now()}`;
+      const webpBlob = await canvasToBlobAsync(canvas, 'image/webp', MEDIA_LIMITS.IMAGE_QUALITY);
+      const targetFormat = resolveCanvasBlobFormat('image/webp', webpBlob?.type);
+
+      if (targetFormat.mimeType === 'image/webp' && webpBlob) {
+        if (webpBlob.size < file.size || needsResize || isHeic) {
+          resolve(
+            new File([webpBlob], `${baseName}.webp`, {
+              type: 'image/webp',
+              lastModified: Date.now(),
+            })
+          );
+          return;
+        }
+        resolve(file);
+        return;
+      }
+
+      const jpegBlob = await canvasToBlobAsync(canvas, 'image/jpeg', MEDIA_LIMITS.IMAGE_QUALITY);
+      if (jpegBlob && (jpegBlob.size < file.size || needsResize || isHeic)) {
+        resolve(
+          new File([jpegBlob], `${baseName}.jpg`, {
+            type: 'image/jpeg',
+            lastModified: Date.now(),
+          })
+        );
+        return;
+      }
+
+      resolve(file);
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+
+    img.src = objectUrl;
+  });
+}

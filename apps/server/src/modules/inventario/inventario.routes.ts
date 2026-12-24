@@ -4,6 +4,7 @@ import {
   addVariacionSchema,
   createCategoriaSchema,
   createProductoSchema,
+  imagenIdParamSchema,
   productoIdParamSchema,
   searchCategoriasQuerySchema,
   searchProductosQuerySchema,
@@ -12,6 +13,7 @@ import {
   updateStockSchema,
   variacionIdParamSchema,
 } from "@ticketflow/shared";
+import { BadRequestError } from "../../lib/errors.ts";
 import { throwOnValidationError } from "../../lib/validate.ts";
 import { inventarioService } from "./inventario.service.ts";
 
@@ -133,5 +135,28 @@ inventarioRoutes.patch(
     const body = c.req.valid("json");
     const updated = await inventarioService.updateStock(id, body.stock);
     return c.json(updated);
+  }
+);
+
+// --- Imágenes de Catálogo ---
+inventarioRoutes.post("/imagenes", async (c) => {
+  const body = await c.req.parseBody().catch(() => null);
+  const rawFile = body?.archivo ?? body?.file ?? body?.foto;
+
+  if (!rawFile || !(rawFile instanceof File)) {
+    throw new BadRequestError("No se proporcionó un archivo válido en el campo 'archivo'");
+  }
+
+  const imagen = await inventarioService.uploadImagen(rawFile);
+  return c.json(imagen, 201);
+});
+
+inventarioRoutes.delete(
+  "/imagenes/:id",
+  zValidator("param", imagenIdParamSchema, throwOnValidationError),
+  async (c) => {
+    const { id } = c.req.valid("param");
+    const result = await inventarioService.deleteImagen(id);
+    return c.json(result);
   }
 );

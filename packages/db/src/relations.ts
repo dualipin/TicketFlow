@@ -72,9 +72,20 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.Producto.id,
       optional: false,
     }),
+    imagenes: r.many.VariacionImagen({
+      from: r.Variacion.id,
+      to: r.VariacionImagen.variacionId,
+    }),
     ventaDetalles: r.many.VentaDetalle({
       from: r.Variacion.id,
       to: r.VentaDetalle.variacionId,
+    }),
+  },
+  VariacionImagen: {
+    variacion: r.one.Variacion({
+      from: r.VariacionImagen.variacionId,
+      to: r.Variacion.id,
+      optional: true,
     }),
   },
   Ticket: {

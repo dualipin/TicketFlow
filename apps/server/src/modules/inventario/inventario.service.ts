@@ -1,14 +1,93 @@
-import { eq } from "drizzle-orm";
-import { Categoria, Producto, Variacion, VentaDetalle, db } from "@ticketflow/db";
-import type {
-  AddVariacionParsed,
-  CreateCategoriaParsed,
-  CreateProductoParsed,
-  SearchCategoriasQuery,
-  SearchProductosQuery,
-  UpdateProductoParsed,
+import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { eq, inArray } from "drizzle-orm";
+import {
+  Categoria,
+  Producto,
+  Variacion,
+  VariacionImagen,
+  VentaDetalle,
+  db,
+  resolveUploadsDir,
+} from "@ticketflow/db";
+import {
+  ALLOWED_PRODUCTO_IMAGE_MIME_TYPES,
+  PRODUCTO_IMAGEN_LIMITS,
+  type AddVariacionParsed,
+  type CreateCategoriaParsed,
+  type CreateProductoParsed,
+  type SearchCategoriasQuery,
+  type SearchProductosQuery,
+  type UpdateProductoParsed,
 } from "@ticketflow/shared";
 import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.ts";
+
+function getProductosUploadsDir(): string {
+  return join(resolveUploadsDir(process.env.UPLOADS_DIR), "productos");
+}
+
+function normalizeMimeType(rawMime: string): string {
+  return rawMime.split(";")[0]?.trim().toLowerCase() ?? "";
+}
+
+function sortImagenes<T extends { orden: number; id: number }>(imagenes: T[] | undefined): T[] {
+  if (!imagenes || imagenes.length === 0) return [];
+  return [...imagenes].sort((a, b) => a.orden - b.orden || a.id - b.id);
+}
+
+async function validateVariacionesImagenesForCreate(
+  variaciones: Array<{ imagenIds: number[] }>,
+  esServicio: number
+): Promise<void> {
+  const allIds: number[] = [];
+  for (const v of variaciones) {
+    if (esServicio === 0 && v.imagenIds.length < 1) {
+      throw new BadRequestError(
+        "Cada variación de un producto físico requiere al menos 1 fotografía."
+      );
+    }
+    if (v.imagenIds.length > PRODUCTO_IMAGEN_LIMITS.MAX_IMAGES_PER_VARIACION) {
+      throw new BadRequestError(
+        `Máximo ${PRODUCTO_IMAGEN_LIMITS.MAX_IMAGES_PER_VARIACION} fotografías por variación.`
+      );
+    }
+    if (new Set(v.imagenIds).size !== v.imagenIds.length) {
+      throw new BadRequestError("No se permiten fotografías duplicadas en la misma variación.");
+    }
+    allIds.push(...v.imagenIds);
+  }
+
+  if (allIds.length === 0) return;
+
+  if (new Set(allIds).size !== allIds.length) {
+    throw new BadRequestError(
+      "Una misma fotografía no puede asignarse a múltiples variaciones a la vez."
+    );
+  }
+
+  const rows = await db
+    .select()
+    .from(VariacionImagen)
+    .where(inArray(VariacionImagen.id, allIds));
+
+  if (rows.length !== allIds.length) {
+    throw new BadRequestError("Una o más fotografías seleccionadas no existen.");
+  }
+
+  const alreadyLinked = rows.find((r) => r.variacionId !== null);
+  if (alreadyLinked) {
+    throw new ConflictError(
+      `La fotografía ${alreadyLinked.id} ya pertenece a otra variación.`
+    );
+  }
+}
+
+async function removeDiskFileIfPresent(url: string): Promise<void> {
+  const filename = basename(url);
+  if (!filename) return;
+  const filePath = join(getProductosUploadsDir(), filename);
+  await unlink(filePath).catch(() => undefined);
+}
 
 export const inventarioService = {
   // --- Categorías ---
@@ -49,7 +128,11 @@ export const inventarioService = {
     const productos = await db.query.Producto.findMany({
       with: {
         categoria: true,
-        variaciones: true,
+        variaciones: {
+          with: {
+            imagenes: true,
+          },
+        },
       },
     });
 
@@ -86,7 +169,13 @@ export const inventarioService = {
       );
     }
 
-    return filtered;
+    return filtered.map((p) => ({
+      ...p,
+      variaciones: p.variaciones.map((v) => ({
+        ...v,
+        imagenes: sortImagenes(v.imagenes),
+      })),
+    }));
   },
 
   async getProductoById(id: number) {
@@ -94,7 +183,11 @@ export const inventarioService = {
       where: { id },
       with: {
         categoria: true,
-        variaciones: true,
+        variaciones: {
+          with: {
+            imagenes: true,
+          },
+        },
       },
     });
 
@@ -102,7 +195,13 @@ export const inventarioService = {
       throw new NotFoundError(`Producto con ID ${id} no encontrado`);
     }
 
-    return producto;
+    return {
+      ...producto,
+      variaciones: producto.variaciones.map((v) => ({
+        ...v,
+        imagenes: sortImagenes(v.imagenes),
+      })),
+    };
   },
 
   async createProducto(input: CreateProductoParsed) {
@@ -123,6 +222,7 @@ export const inventarioService = {
       nombre: string;
       precioBase: number;
       stock: number;
+      imagenIds: number[];
     }>;
 
     if (Array.isArray(input.variaciones) && input.variaciones.length > 0) {
@@ -148,6 +248,7 @@ export const inventarioService = {
         nombre: v.nombre.trim() || (esServicio ? "Servicio Estándar" : "Estándar"),
         precioBase: Number(v.precioBase ?? 0),
         stock: esServicio ? 0 : Math.max(0, Math.floor(v.stock ?? 0)),
+        imagenIds: v.imagenIds ?? [],
       }));
     } else {
       const codigo = (input.codigo?.trim() || `SKU-${Date.now()}`).toUpperCase();
@@ -166,9 +267,12 @@ export const inventarioService = {
           nombre: input.nombreVariacion?.trim() || (esServicio ? "Servicio Estándar" : "Estándar"),
           precioBase: Number(input.precioBase ?? 0),
           stock: esServicio ? 0 : Math.max(0, Math.floor(input.stock ?? 0)),
+          imagenIds: input.imagenIds ?? [],
         },
       ];
     }
+
+    await validateVariacionesImagenesForCreate(variacionesInput, esServicio);
 
     const [producto] = await db
       .insert(Producto)
@@ -192,7 +296,23 @@ export const inventarioService = {
           stock: v.stock,
         })
         .returning();
-      variacionesCreadas.push(varCreada);
+
+      const imagenesVinculadas = [];
+      for (const [orden, imagenId] of v.imagenIds.entries()) {
+        const [updatedImg] = await db
+          .update(VariacionImagen)
+          .set({ variacionId: varCreada.id, orden })
+          .where(eq(VariacionImagen.id, imagenId))
+          .returning();
+        if (updatedImg) {
+          imagenesVinculadas.push(updatedImg);
+        }
+      }
+
+      variacionesCreadas.push({
+        ...varCreada,
+        imagenes: sortImagenes(imagenesVinculadas),
+      });
     }
 
     return {
@@ -411,15 +531,26 @@ export const inventarioService = {
     if (codigo) {
       const variacion = await db.query.Variacion.findFirst({
         where: { codigo: codigo.toUpperCase() },
-        with: { producto: true },
+        with: { producto: true, imagenes: true },
       });
-      return variacion && variacion.producto?.activo === 1 ? [variacion] : [];
+      if (!variacion || variacion.producto?.activo !== 1) return [];
+      return [
+        {
+          ...variacion,
+          imagenes: sortImagenes(variacion.imagenes),
+        },
+      ];
     }
 
     const variaciones = await db.query.Variacion.findMany({
-      with: { producto: true },
+      with: { producto: true, imagenes: true },
     });
-    const activas = variaciones.filter((v) => !v.producto || v.producto.activo === 1);
+    const activas = variaciones
+      .filter((v) => !v.producto || v.producto.activo === 1)
+      .map((v) => ({
+        ...v,
+        imagenes: sortImagenes(v.imagenes),
+      }));
 
     if (!q) {
       return activas;
@@ -490,5 +621,81 @@ export const inventarioService = {
       .returning();
 
     return updated;
+  },
+
+  // --- Imágenes de Catálogo ---
+  async uploadImagen(file: File) {
+    const cleanMime = normalizeMimeType(file.type);
+    const defaultExt = ALLOWED_PRODUCTO_IMAGE_MIME_TYPES[cleanMime];
+
+    if (!defaultExt) {
+      throw new BadRequestError(
+        `Formato de imagen no soportado (${file.type || "desconocido"}). Use JPG, PNG, WEBP, HEIC o HEIF.`
+      );
+    }
+
+    if (file.size > PRODUCTO_IMAGEN_LIMITS.MAX_IMAGE_BYTES) {
+      throw new BadRequestError("La imagen excede el límite máximo de 10 MB.");
+    }
+
+    const uploadsDir = getProductosUploadsDir();
+    await mkdir(uploadsDir, { recursive: true });
+
+    const uniqueName = `prod_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${defaultExt}`;
+    const filePath = join(uploadsDir, uniqueName);
+
+    const arrayBuffer = await file.arrayBuffer();
+    await writeFile(filePath, Buffer.from(arrayBuffer));
+
+    const relativeUrl = `/uploads/productos/${uniqueName}`;
+
+    const [created] = await db
+      .insert(VariacionImagen)
+      .values({
+        variacionId: null,
+        url: relativeUrl,
+        nombreOriginal: file.name || uniqueName,
+        mimeType: cleanMime,
+        tamanoBytes: file.size,
+        orden: 0,
+      })
+      .returning();
+
+    return created;
+  },
+
+  async deleteImagen(id: number) {
+    const [existing] = await db
+      .select()
+      .from(VariacionImagen)
+      .where(eq(VariacionImagen.id, id))
+      .limit(1);
+
+    if (!existing) {
+      throw new NotFoundError(`Imagen con ID ${id} no encontrada`);
+    }
+
+    if (existing.variacionId !== null) {
+      const variacion = await db.query.Variacion.findFirst({
+        where: { id: existing.variacionId },
+        with: { producto: true, imagenes: true },
+      });
+
+      if (
+        variacion &&
+        variacion.producto?.esServicio === 0 &&
+        variacion.producto?.activo === 1 &&
+        (variacion.imagenes?.length ?? 0) <= 1
+      ) {
+        throw new BadRequestError(
+          "Un producto físico activo debe conservar al menos una fotografía por variación."
+        );
+      }
+    }
+
+    await db.delete(VariacionImagen).where(eq(VariacionImagen.id, id));
+    await removeDiskFileIfPresent(existing.url);
+
+    return { eliminado: true, id };
   },
 };

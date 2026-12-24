@@ -1,5 +1,32 @@
 import { z } from "zod";
 
+// --- Imágenes de Catálogo ---
+export const PRODUCTO_IMAGEN_LIMITS = {
+  MAX_IMAGES_PER_VARIACION: 5,
+  MAX_IMAGE_BYTES: 10 * 1024 * 1024, // 10 MB
+} as const;
+
+export const ALLOWED_PRODUCTO_IMAGE_MIME_TYPES: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+  "image/heif": "heif",
+};
+
+export const imagenIdParamSchema = z.object({
+  id: z.string().regex(/^\d+$/, "El ID de la imagen debe ser numérico").transform(Number),
+});
+
+const variacionImagenIdsSchema = z
+  .array(z.number().int().positive("El ID de imagen debe ser positivo"))
+  .max(
+    PRODUCTO_IMAGEN_LIMITS.MAX_IMAGES_PER_VARIACION,
+    `Máximo ${PRODUCTO_IMAGEN_LIMITS.MAX_IMAGES_PER_VARIACION} fotografías por variación`
+  )
+  .optional();
+
 // --- Categorías ---
 export const createCategoriaSchema = z.object({
   nombre: z.string().trim().min(1, "El nombre de la categoría es obligatorio"),
@@ -15,6 +42,7 @@ export const createProductoVariacionSchema = z.object({
   nombre: z.string().trim().min(1, "El nombre de la variante es obligatorio").default("Estándar"),
   precioBase: z.number().min(0, "El precio no puede ser negativo").default(0),
   stock: z.number().int().min(0, "El stock no puede ser negativo").default(0),
+  imagenIds: variacionImagenIdsSchema,
 });
 
 export const addVariacionSchema = z.object({
@@ -22,6 +50,7 @@ export const addVariacionSchema = z.object({
   nombre: z.string().trim().min(1, "El nombre de la variación es obligatorio"),
   precioBase: z.number().min(0, "El precio no puede ser negativo").default(0),
   stock: z.number().int().min(0, "El stock no puede ser negativo").default(0),
+  imagenIds: variacionImagenIdsSchema,
 });
 
 export const updateStockSchema = z.object({
@@ -70,6 +99,7 @@ export const createProductoSchema = z.object({
   nombreVariacion: z.string().trim().optional(),
   precioBase: z.number().min(0, "El precio no puede ser negativo").optional(),
   stock: z.number().int().min(0, "El stock no puede ser negativo").optional(),
+  imagenIds: variacionImagenIdsSchema,
   // O lista explícita de variaciones
   variaciones: z.array(createProductoVariacionSchema).optional(),
 });
@@ -80,6 +110,7 @@ export const updateProductoVariacionSchema = z.object({
   nombre: z.string().trim().min(1, "El nombre de la variante es obligatorio").default("Estándar"),
   precioBase: z.number().min(0, "El precio no puede ser negativo").default(0),
   stock: z.number().int().min(0, "El stock no puede ser negativo").default(0),
+  imagenIds: variacionImagenIdsSchema,
 });
 
 export const updateProductoSchema = z.object({
@@ -94,6 +125,7 @@ export const updateProductoSchema = z.object({
   nombreVariacion: z.string().trim().optional(),
   precioBase: z.number().min(0, "El precio no puede ser negativo").optional(),
   stock: z.number().int().min(0, "El stock no puede ser negativo").optional(),
+  imagenIds: variacionImagenIdsSchema,
   variaciones: z.array(updateProductoVariacionSchema).optional(),
 });
 
@@ -139,6 +171,17 @@ export interface Producto {
   variaciones?: Variacion[];
 }
 
+export interface VariacionImagen {
+  id: number;
+  variacionId: number | null;
+  url: string;
+  nombreOriginal: string;
+  mimeType: string;
+  tamanoBytes: number;
+  orden: number;
+  createdAt?: string;
+}
+
 export interface Variacion {
   id: number;
   productoId: number;
@@ -148,6 +191,7 @@ export interface Variacion {
   stock: number;
   createdAt?: string;
   updatedAt?: string;
+  imagenes?: VariacionImagen[];
 }
 
 export interface VariacionWithProducto extends Variacion {

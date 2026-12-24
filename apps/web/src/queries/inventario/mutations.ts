@@ -7,6 +7,7 @@ import type {
   DeleteProductoResult,
   ProductoWithDetails,
   UpdateProductoInput,
+  VariacionImagen,
 } from '../../api/types.ts';
 import { inventarioKeys } from './keys.ts';
 
@@ -140,6 +141,35 @@ export function useReactivarProducto() {
       });
       queryClient.invalidateQueries({
         queryKey: inventarioKeys.categorias(),
+      });
+    },
+  });
+}
+
+/**
+ * Mutation for uploading a catalog photo (temporary until linked to a Variación).
+ */
+export function useUploadProductoImagen() {
+  return useMutation({
+    mutationFn: async (file: File): Promise<VariacionImagen> => {
+      const formData = new FormData();
+      formData.append('archivo', file);
+      return apiFetch<VariacionImagen>('/inventario/imagenes', {
+        method: 'POST',
+        body: formData,
+      });
+    },
+  });
+}
+
+/**
+ * Mutation for deleting a catalog photo (unlinked temporary or non-last image).
+ */
+export function useDeleteProductoImagen() {
+  return useMutation({
+    mutationFn: async (id: number): Promise<{ eliminado: boolean; id: number }> => {
+      return apiFetch<{ eliminado: boolean; id: number }>(`/inventario/imagenes/${id}`, {
+        method: 'DELETE',
       });
     },
   });

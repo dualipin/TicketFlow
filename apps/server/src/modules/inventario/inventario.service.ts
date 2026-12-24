@@ -35,9 +35,10 @@ function sortImagenes<T extends { orden: number; id: number }>(imagenes: T[] | u
   return [...imagenes].sort((a, b) => a.orden - b.orden || a.id - b.id);
 }
 
-async function validateVariacionesImagenesForCreate(
+async function validateVariacionesImagenes(
   variaciones: Array<{ imagenIds: number[] }>,
-  esServicio: number
+  esServicio: number,
+  allowedExistingVarIds: Set<number> = new Set()
 ): Promise<void> {
   const allIds: number[] = [];
   for (const v of variaciones) {
@@ -74,11 +75,25 @@ async function validateVariacionesImagenesForCreate(
     throw new BadRequestError("Una o más fotografías seleccionadas no existen.");
   }
 
-  const alreadyLinked = rows.find((r) => r.variacionId !== null);
+  const alreadyLinked = rows.find(
+    (r) => r.variacionId !== null && !allowedExistingVarIds.has(r.variacionId)
+  );
   if (alreadyLinked) {
     throw new ConflictError(
       `La fotografía ${alreadyLinked.id} ya pertenece a otra variación.`
     );
+  }
+}
+
+async function syncVariacionImagenes(
+  variacionId: number,
+  imagenIds: number[]
+): Promise<void> {
+  for (const [orden, imagenId] of imagenIds.entries()) {
+    await db
+      .update(VariacionImagen)
+      .set({ variacionId, orden })
+      .where(eq(VariacionImagen.id, imagenId));
   }
 }
 
@@ -272,7 +287,7 @@ export const inventarioService = {
       ];
     }
 
-    await validateVariacionesImagenesForCreate(variacionesInput, esServicio);
+    await validateVariacionesImagenes(variacionesInput, esServicio);
 
     const [producto] = await db
       .insert(Producto)
@@ -327,7 +342,11 @@ export const inventarioService = {
       where: { id },
       with: {
         categoria: true,
-        variaciones: true,
+        variaciones: {
+          with: {
+            imagenes: true,
+          },
+        },
       },
     });
 
@@ -347,30 +366,20 @@ export const inventarioService = {
     }
 
     const esServicio = input.esServicio !== undefined ? input.esServicio : existing.esServicio;
+    const existingVarMap = new Map(existing.variaciones.map((v) => [v.id, v]));
+    const existingVarIds = new Set(existing.variaciones.map((v) => v.id));
 
-    // Actualizar campos base del producto
-    const updateData: Partial<typeof Producto.$inferInsert> = {};
-    if (input.nombre !== undefined) updateData.nombre = input.nombre.trim();
-    if (input.descripcion !== undefined) {
-      updateData.descripcion = input.descripcion ? input.descripcion.trim() : null;
-    }
-    if (input.categoriaId !== undefined) updateData.categoriaId = input.categoriaId;
-    if (input.esServicio !== undefined) updateData.esServicio = esServicio;
-
-    if (Object.keys(updateData).length > 0) {
-      await db.update(Producto).set(updateData).where(eq(Producto.id, id));
-    }
-
-    // Gestionar variaciones si se envían
+    // Preparar y validar variaciones e imágenes antes de mutar BD o disco
     if (Array.isArray(input.variaciones) && input.variaciones.length > 0) {
       const inputCodes = input.variaciones.map((v) => v.codigo.trim().toUpperCase());
-      const uniqueCodes = new Set(inputCodes);
-      if (uniqueCodes.size !== inputCodes.length) {
+      if (new Set(inputCodes).size !== inputCodes.length) {
         throw new ConflictError("No se permiten códigos SKU duplicados en las variaciones");
       }
 
-      // Validar unicidad en la base de datos contra otros productos
       for (const v of input.variaciones) {
+        if (v.id !== undefined && !existingVarIds.has(v.id)) {
+          throw new BadRequestError(`La variación ${v.id} no pertenece al producto ${id}`);
+        }
         const codigo = v.codigo.trim().toUpperCase();
         const [existingCode] = await db
           .select()
@@ -386,7 +395,6 @@ export const inventarioService = {
         input.variaciones.map((v) => v.id).filter((vid): vid is number => vid !== undefined)
       );
 
-      // Eliminar variaciones que se removieron en la interfaz (solo si no tienen ventas)
       for (const currentVar of existing.variaciones) {
         if (!inputVarIds.has(currentVar.id)) {
           const ventas = await db
@@ -399,53 +407,118 @@ export const inventarioService = {
               `No se puede eliminar la variante '${currentVar.nombre}' (${currentVar.codigo}) porque ya tiene ventas registradas en el Punto de Venta.`
             );
           }
-          await db.delete(Variacion).where(eq(Variacion.id, currentVar.id));
         }
       }
 
-      // Actualizar o crear variaciones
-      for (const v of input.variaciones) {
+      const resolvedVariaciones = input.variaciones.map((v) => {
+        const existingVar = v.id ? existingVarMap.get(v.id) : undefined;
+        const imagenIds =
+          v.imagenIds !== undefined
+            ? v.imagenIds
+            : sortImagenes(existingVar?.imagenes).map((img) => img.id);
+        return {
+          ...v,
+          imagenIds,
+        };
+      });
+
+      await validateVariacionesImagenes(resolvedVariaciones, esServicio, existingVarIds);
+
+      // Mutaciones en BD
+      const updateData: Partial<typeof Producto.$inferInsert> = {};
+      if (input.nombre !== undefined) updateData.nombre = input.nombre.trim();
+      if (input.descripcion !== undefined) {
+        updateData.descripcion = input.descripcion ? input.descripcion.trim() : null;
+      }
+      if (input.categoriaId !== undefined) updateData.categoriaId = input.categoriaId;
+      if (input.esServicio !== undefined) updateData.esServicio = esServicio;
+
+      if (Object.keys(updateData).length > 0) {
+        await db.update(Producto).set(updateData).where(eq(Producto.id, id));
+      }
+
+      // Primero desvinculamos/eliminamos variaciones removidas después de reasignar imágenes
+      const finalImgIds = new Set(resolvedVariaciones.flatMap((v) => v.imagenIds));
+
+      for (const v of resolvedVariaciones) {
         const codigo = v.codigo.trim().toUpperCase();
         const nombre = v.nombre.trim() || (esServicio ? "Servicio Estándar" : "Estándar");
         const precioBase = Number(v.precioBase ?? 0);
         const stock = esServicio ? 0 : Math.max(0, Math.floor(v.stock ?? 0));
 
+        let targetVarId: number;
         if (v.id) {
           await db
             .update(Variacion)
             .set({ codigo, nombre, precioBase, stock })
             .where(eq(Variacion.id, v.id));
+          targetVarId = v.id;
         } else {
-          await db.insert(Variacion).values({
-            productoId: id,
-            codigo,
-            nombre,
-            precioBase,
-            stock,
-          });
+          const [createdVar] = await db
+            .insert(Variacion)
+            .values({ productoId: id, codigo, nombre, precioBase, stock })
+            .returning();
+          targetVarId = createdVar.id;
+        }
+
+        await syncVariacionImagenes(targetVarId, v.imagenIds);
+      }
+
+      for (const currentVar of existing.variaciones) {
+        if (!inputVarIds.has(currentVar.id)) {
+          await db.delete(Variacion).where(eq(Variacion.id, currentVar.id));
         }
       }
-    } else if (
-      input.codigo !== undefined ||
-      input.precioBase !== undefined ||
-      input.stock !== undefined
-    ) {
-      // Producto simple actualizado mediante campos planos
-      if (existing.variaciones.length === 1) {
-        const singleVar = existing.variaciones[0];
-        const updateVar: Partial<typeof Variacion.$inferInsert> = {};
-        if (input.codigo) {
-          const codigo = input.codigo.trim().toUpperCase();
-          const [existingCode] = await db
-            .select()
-            .from(Variacion)
-            .where(eq(Variacion.codigo, codigo))
-            .limit(1);
-          if (existingCode && existingCode.id !== singleVar.id) {
-            throw new ConflictError(`El código SKU '${codigo}' ya está registrado`);
-          }
-          updateVar.codigo = codigo;
+
+      const removedImgs = existing.variaciones
+        .flatMap((v) => v.imagenes ?? [])
+        .filter((img) => !finalImgIds.has(img.id));
+
+      if (removedImgs.length > 0) {
+        await db
+          .delete(VariacionImagen)
+          .where(inArray(VariacionImagen.id, removedImgs.map((img) => img.id)));
+        await Promise.all(removedImgs.map((img) => removeDiskFileIfPresent(img.url)));
+      }
+    } else {
+      // Modo simple / actualización parcial sin arreglo variaciones
+      const singleVar = existing.variaciones.length === 1 ? existing.variaciones[0] : undefined;
+      if (singleVar && input.codigo) {
+        const codigo = input.codigo.trim().toUpperCase();
+        const [existingCode] = await db
+          .select()
+          .from(Variacion)
+          .where(eq(Variacion.codigo, codigo))
+          .limit(1);
+        if (existingCode && existingCode.id !== singleVar.id) {
+          throw new ConflictError(`El código SKU '${codigo}' ya está registrado`);
         }
+      }
+
+      const targetImageLists =
+        singleVar && input.imagenIds !== undefined
+          ? [{ imagenIds: input.imagenIds }]
+          : existing.variaciones.map((v) => ({
+              imagenIds: sortImagenes(v.imagenes).map((img) => img.id),
+            }));
+
+      await validateVariacionesImagenes(targetImageLists, esServicio, existingVarIds);
+
+      const updateData: Partial<typeof Producto.$inferInsert> = {};
+      if (input.nombre !== undefined) updateData.nombre = input.nombre.trim();
+      if (input.descripcion !== undefined) {
+        updateData.descripcion = input.descripcion ? input.descripcion.trim() : null;
+      }
+      if (input.categoriaId !== undefined) updateData.categoriaId = input.categoriaId;
+      if (input.esServicio !== undefined) updateData.esServicio = esServicio;
+
+      if (Object.keys(updateData).length > 0) {
+        await db.update(Producto).set(updateData).where(eq(Producto.id, id));
+      }
+
+      if (singleVar) {
+        const updateVar: Partial<typeof Variacion.$inferInsert> = {};
+        if (input.codigo) updateVar.codigo = input.codigo.trim().toUpperCase();
         if (input.nombreVariacion) updateVar.nombre = input.nombreVariacion.trim();
         if (input.precioBase !== undefined) updateVar.precioBase = Number(input.precioBase);
         if (input.stock !== undefined) {
@@ -454,6 +527,18 @@ export const inventarioService = {
 
         if (Object.keys(updateVar).length > 0) {
           await db.update(Variacion).set(updateVar).where(eq(Variacion.id, singleVar.id));
+        }
+
+        if (input.imagenIds !== undefined) {
+          await syncVariacionImagenes(singleVar.id, input.imagenIds);
+          const finalSet = new Set(input.imagenIds);
+          const removedImgs = (singleVar.imagenes ?? []).filter((img) => !finalSet.has(img.id));
+          if (removedImgs.length > 0) {
+            await db
+              .delete(VariacionImagen)
+              .where(inArray(VariacionImagen.id, removedImgs.map((img) => img.id)));
+            await Promise.all(removedImgs.map((img) => removeDiskFileIfPresent(img.url)));
+          }
         }
       }
     }
@@ -464,7 +549,13 @@ export const inventarioService = {
   async deleteProducto(id: number) {
     const existing = await db.query.Producto.findFirst({
       where: { id },
-      with: { variaciones: true },
+      with: {
+        variaciones: {
+          with: {
+            imagenes: true,
+          },
+        },
+      },
     });
 
     if (!existing) {
@@ -486,7 +577,7 @@ export const inventarioService = {
     }
 
     if (tieneVentas) {
-      // Soft delete: archivo suave para preservar histórico contable
+      // Soft delete: archivo suave para preservar histórico contable y fotografías
       await db.update(Producto).set({ activo: 0 }).where(eq(Producto.id, id));
       return {
         id,
@@ -496,11 +587,18 @@ export const inventarioService = {
       };
     }
 
-    // Hard delete: eliminación completa de variaciones y producto
+    // Hard delete: eliminación completa de imágenes en BD/disco, variaciones y producto
+    const allImagenes = existing.variaciones.flatMap((v) => v.imagenes ?? []);
+    if (allImagenes.length > 0) {
+      await db
+        .delete(VariacionImagen)
+        .where(inArray(VariacionImagen.id, allImagenes.map((img) => img.id)));
+    }
     for (const v of existing.variaciones) {
       await db.delete(Variacion).where(eq(Variacion.id, v.id));
     }
     await db.delete(Producto).where(eq(Producto.id, id));
+    await Promise.all(allImagenes.map((img) => removeDiskFileIfPresent(img.url)));
 
     return {
       id,

@@ -1,6 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { useUpdateProducto } from '../../queries/inventario/mutations.ts';
+import React, { useRef, useState } from 'react';
+import {
+  useDeleteProductoImagen,
+  useUpdateProducto,
+} from '../../queries/inventario/mutations.ts';
 import { CategorySelect } from './CategorySelect.tsx';
+import { VariacionImageManager } from './VariacionImageManager.tsx';
 import {
   Dialog,
   DialogContent,
@@ -32,7 +36,11 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import type { ProductoWithDetails, UpdateProductoInput } from '../../api/types.ts';
+import type {
+  ProductoWithDetails,
+  UpdateProductoInput,
+  VariacionImagen,
+} from '../../api/types.ts';
 
 interface EditProductoModalProps {
   isOpen: boolean;
@@ -48,6 +56,25 @@ interface EditVariantRow {
   codigo: string;
   precioBase: string;
   stock: string;
+  imagenes: VariacionImagen[];
+}
+
+function sortImagenesByOrden(imagenes: VariacionImagen[] | undefined): VariacionImagen[] {
+  if (!imagenes || imagenes.length === 0) return [];
+  return [...imagenes].sort((a, b) => a.orden - b.orden || a.id - b.id);
+}
+
+function buildInitialRows(producto: ProductoWithDetails): EditVariantRow[] {
+  if (!producto.variaciones || producto.variaciones.length === 0) return [];
+  return producto.variaciones.map((v) => ({
+    localId: String(v.id),
+    id: v.id,
+    nombre: v.nombre,
+    codigo: v.codigo,
+    precioBase: String(v.precioBase),
+    stock: String(v.stock),
+    imagenes: sortImagenesByOrden(v.imagenes),
+  }));
 }
 
 export const EditProductoModal: React.FC<EditProductoModalProps> = ({
@@ -56,64 +83,118 @@ export const EditProductoModal: React.FC<EditProductoModalProps> = ({
   producto,
   onSuccess,
 }) => {
+  if (!producto || !isOpen) return null;
+
+  return (
+    <EditProductoForm
+      key={producto.id}
+      isOpen={isOpen}
+      onClose={onClose}
+      producto={producto}
+      onSuccess={onSuccess}
+    />
+  );
+};
+
+interface EditProductoFormProps {
+  isOpen: boolean;
+  onClose: () => void;
+  producto: ProductoWithDetails;
+  onSuccess?: () => void;
+}
+
+const EditProductoForm: React.FC<EditProductoFormProps> = ({
+  isOpen,
+  onClose,
+  producto,
+  onSuccess,
+}) => {
   const updateProducto = useUpdateProducto();
+  const deleteImagen = useDeleteProductoImagen();
+  const tempUploadedIdsRef = useRef<Set<number>>(new Set());
+
+  const initialRows = buildInitialRows(producto);
+  const firstRow = initialRows[0];
 
   // Campos principales
-  const [nombre, setNombre] = useState('');
-  const [descripcion, setDescripcion] = useState('');
-  const [categoriaId, setCategoriaId] = useState<number | undefined>();
-  const [esServicio, setEsServicio] = useState<0 | 1>(0);
+  const [nombre, setNombre] = useState(producto.nombre);
+  const [descripcion, setDescripcion] = useState(producto.descripcion || '');
+  const [categoriaId, setCategoriaId] = useState<number | undefined>(producto.categoriaId);
+  const [esServicio, setEsServicio] = useState<0 | 1>((producto.esServicio ? 1 : 0) as 0 | 1);
 
   // Modo Simple
-  const [skuSimple, setSkuSimple] = useState('');
-  const [precioSimple, setPrecioSimple] = useState('');
-  const [stockSimple, setStockSimple] = useState('0');
+  const [skuSimple, setSkuSimple] = useState(firstRow?.codigo ?? '');
+  const [precioSimple, setPrecioSimple] = useState(firstRow?.precioBase ?? '');
+  const [stockSimple, setStockSimple] = useState(firstRow?.stock ?? '0');
+  const [simpleImagenes, setSimpleImagenes] = useState<VariacionImagen[]>(
+    firstRow?.imagenes ?? []
+  );
 
   // Modo Múltiples Variantes
-  const [tieneVariantes, setTieneVariantes] = useState(false);
-  const [variantes, setVariantes] = useState<EditVariantRow[]>([]);
+  const [tieneVariantes, setTieneVariantes] = useState(
+    (producto.variaciones?.length ?? 0) > 1
+  );
+  const [variantes, setVariantes] = useState<EditVariantRow[]>(initialRows);
 
   // Errores
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    if (!producto) return;
-
-    setNombre(producto.nombre);
-    setDescripcion(producto.descripcion || '');
-    setCategoriaId(producto.categoriaId);
-    const srv = (producto.esServicio ? 1 : 0) as 0 | 1;
-    setEsServicio(srv);
-
-    const isMulti = (producto.variaciones?.length ?? 0) > 1;
-    setTieneVariantes(isMulti);
-
-    if (producto.variaciones && producto.variaciones.length > 0) {
-      const rows: EditVariantRow[] = producto.variaciones.map((v) => ({
-        localId: String(v.id),
-        id: v.id,
-        nombre: v.nombre,
-        codigo: v.codigo,
-        precioBase: String(v.precioBase),
-        stock: String(v.stock),
-      }));
-      setVariantes(rows);
-
-      // Precargar simple si tiene 1 sola variante
-      const first = producto.variaciones[0];
-      setSkuSimple(first.codigo);
-      setPrecioSimple(String(first.precioBase));
-      setStockSimple(String(first.stock));
-    } else {
-      setVariantes([]);
+  const cleanupTempUploads = () => {
+    const ids = Array.from(tempUploadedIdsRef.current);
+    tempUploadedIdsRef.current.clear();
+    for (const id of ids) {
+      deleteImagen.mutate(id);
     }
+  };
 
-    setErrors({});
-  }, [producto, isOpen]);
+  const handleClose = (skipCleanup = false) => {
+    if (!skipCleanup) {
+      cleanupTempUploads();
+    }
+    onClose();
+  };
 
   const generateSku = (prefix = esServicio ? 'SRV' : 'SKU') => {
     const random = Math.floor(100000 + Math.random() * 900000);
     return `${prefix}-${random}`;
+  };
+
+  const handleToggleMultiVariantes = (checked: boolean) => {
+    if (checked) {
+      setVariantes((prev) => {
+        if (prev.length === 0) {
+          return [
+            {
+              localId: String(producto?.variaciones?.[0]?.id ?? Date.now()),
+              id: producto?.variaciones?.[0]?.id,
+              nombre: 'Estándar',
+              codigo: skuSimple || generateSku('SKU'),
+              precioBase: precioSimple,
+              stock: stockSimple,
+              imagenes: simpleImagenes,
+            },
+          ];
+        }
+        return prev.map((row, idx) =>
+          idx === 0
+            ? {
+                ...row,
+                codigo: skuSimple || row.codigo,
+                precioBase: precioSimple || row.precioBase,
+                stock: stockSimple || row.stock,
+                imagenes: simpleImagenes,
+              }
+            : row
+        );
+      });
+    } else if (variantes.length > 0) {
+      const first = variantes[0];
+      setSkuSimple(first.codigo);
+      setPrecioSimple(first.precioBase);
+      setStockSimple(first.stock);
+      setSimpleImagenes(first.imagenes);
+    }
+    setTieneVariantes(checked);
   };
 
   const handleAddVariantRow = () => {
@@ -125,23 +206,46 @@ export const EditProductoModal: React.FC<EditProductoModalProps> = ({
         codigo: generateSku('SKU'),
         precioBase: precioSimple || '',
         stock: '0',
+        imagenes: [],
       },
     ]);
   };
 
   const handleRemoveVariantRow = (localId: string) => {
     if (variantes.length <= 1) return;
+    const target = variantes.find((v) => v.localId === localId);
+    if (target) {
+      for (const img of target.imagenes) {
+        if (img.variacionId === null && tempUploadedIdsRef.current.has(img.id)) {
+          tempUploadedIdsRef.current.delete(img.id);
+          deleteImagen.mutate(img.id);
+        }
+      }
+    }
     setVariantes((prev) => prev.filter((v) => v.localId !== localId));
   };
 
   const handleVariantChange = (
     localId: string,
-    field: keyof Omit<EditVariantRow, 'localId' | 'id'>,
+    field: 'nombre' | 'codigo' | 'precioBase' | 'stock',
     val: string
   ) => {
     setVariantes((prev) =>
       prev.map((v) => (v.localId === localId ? { ...v, [field]: val } : v))
     );
+  };
+
+  const handleVariantImagenesChange = (localId: string, nextImagenes: VariacionImagen[]) => {
+    setVariantes((prev) =>
+      prev.map((v) => (v.localId === localId ? { ...v, imagenes: nextImagenes } : v))
+    );
+    if (nextImagenes.length > 0 && errors[`variant_imagenes_${localId}`]) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[`variant_imagenes_${localId}`];
+        return next;
+      });
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -168,6 +272,9 @@ export const EditProductoModal: React.FC<EditProductoModalProps> = ({
         if (Number.isNaN(stockNum) || stockNum < 0) {
           newErrors.stockSimple = 'Ingresa una cantidad de stock válida';
         }
+        if (simpleImagenes.length < 1) {
+          newErrors.simpleImagenes = 'Sube al menos 1 fotografía para el producto físico';
+        }
       }
     } else {
       if (variantes.length === 0) {
@@ -189,6 +296,9 @@ export const EditProductoModal: React.FC<EditProductoModalProps> = ({
         const p = Number(v.precioBase);
         if (Number.isNaN(p) || p < 0) {
           newErrors[`variant_precio_${v.localId}`] = `Precio inválido en la variante #${index + 1}`;
+        }
+        if (v.imagenes.length < 1) {
+          newErrors[`variant_imagenes_${v.localId}`] = `Sube al menos 1 fotografía en la variante #${index + 1}`;
         }
       }
     }
@@ -219,6 +329,7 @@ export const EditProductoModal: React.FC<EditProductoModalProps> = ({
             nombre: esServicio ? 'Servicio Estándar' : 'Estándar',
             precioBase: Number(precioSimple || 0),
             stock: esServicio ? 0 : Math.max(0, Math.floor(Number(stockSimple || 0))),
+            imagenIds: simpleImagenes.map((img) => img.id),
           },
         ];
       } else {
@@ -228,6 +339,7 @@ export const EditProductoModal: React.FC<EditProductoModalProps> = ({
           codigo: v.codigo.trim().toUpperCase(),
           precioBase: Number(v.precioBase || 0),
           stock: Math.max(0, Math.floor(Number(v.stock || 0))),
+          imagenIds: v.imagenes.map((img) => img.id),
         }));
       }
 
@@ -236,18 +348,20 @@ export const EditProductoModal: React.FC<EditProductoModalProps> = ({
         input: payload,
       });
 
+      tempUploadedIdsRef.current.clear();
       toast.success(`Producto "${res.nombre}" actualizado`);
-      onClose();
+      handleClose(true);
       onSuccess?.();
-    } catch (err: any) {
-      toast.error(err.message || 'Error al actualizar el producto');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error al actualizar el producto';
+      toast.error(msg);
     }
   };
 
   if (!producto) return null;
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose(false)}>
       <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2">
@@ -285,8 +399,10 @@ export const EditProductoModal: React.FC<EditProductoModalProps> = ({
               variant={esServicio === 1 ? 'default' : 'ghost'}
               size="sm"
               onClick={() => {
+                if (tieneVariantes) {
+                  handleToggleMultiVariantes(false);
+                }
                 setEsServicio(1);
-                setTieneVariantes(false);
               }}
               className="flex items-center justify-center gap-2 text-xs font-medium h-8"
             >
@@ -354,86 +470,106 @@ export const EditProductoModal: React.FC<EditProductoModalProps> = ({
               </div>
               <Switch
                 checked={tieneVariantes}
-                onCheckedChange={(checked) => setTieneVariantes(checked)}
+                onCheckedChange={handleToggleMultiVariantes}
               />
             </div>
           )}
 
           {/* Modo Simple */}
           {(esServicio === 1 || !tieneVariantes) && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3 bg-muted/30 rounded-lg border border-border">
-              <Field data-invalid={Boolean(errors.skuSimple)}>
-                <FieldLabel htmlFor="edit-prod-sku" className="text-xs font-medium">
-                  SKU / Código de Barras
-                </FieldLabel>
-                <InputGroup>
-                  <InputGroupAddon>
-                    <Barcode className="size-3.5 text-muted-foreground" />
-                  </InputGroupAddon>
-                  <InputGroupInput
-                    id="edit-prod-sku"
-                    value={skuSimple}
-                    onChange={(e) => setSkuSimple(e.target.value)}
-                    aria-invalid={Boolean(errors.skuSimple)}
-                    className="font-mono uppercase"
-                  />
-                  <InputGroupAddon align="inline-end" className="py-0 pr-1">
-                    <InputGroupButton
-                      size="icon-xs"
-                      onClick={() => setSkuSimple(generateSku(esServicio ? 'SRV' : 'SKU'))}
-                      title="Generar SKU"
-                      aria-label="Generar SKU"
-                      className="text-muted-foreground hover:text-primary"
-                    >
-                      <Sparkles className="text-primary" />
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                </InputGroup>
-                <FieldDescription className="text-xs">
-                  Compatible con lector USB o auto-generable.
-                </FieldDescription>
-              </Field>
-
-              <Field data-invalid={Boolean(errors.precioSimple)}>
-                <FieldLabel htmlFor="edit-prod-precio" className="text-xs font-medium">
-                  Precio de Venta ($) <span className="text-destructive">*</span>
-                </FieldLabel>
-                <InputGroup>
-                  <InputGroupAddon>
-                    <DollarSign className="size-3.5 text-muted-foreground" />
-                  </InputGroupAddon>
-                  <Input
-                    id="edit-prod-precio"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={precioSimple}
-                    onChange={(e) => setPrecioSimple(e.target.value)}
-                    aria-invalid={Boolean(errors.precioSimple)}
-                    className="font-mono"
-                  />
-                </InputGroup>
-                {errors.precioSimple && <FieldError>{errors.precioSimple}</FieldError>}
-              </Field>
-
-              {esServicio === 0 && (
-                <Field data-invalid={Boolean(errors.stockSimple)}>
-                  <FieldLabel htmlFor="edit-prod-stock" className="text-xs font-medium">
-                    Stock (uds) <span className="text-destructive">*</span>
+            <div className="flex flex-col gap-3 p-3 bg-muted/30 rounded-lg border border-border">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <Field data-invalid={Boolean(errors.skuSimple)}>
+                  <FieldLabel htmlFor="edit-prod-sku" className="text-xs font-medium">
+                    SKU / Código de Barras
                   </FieldLabel>
-                  <Input
-                    id="edit-prod-stock"
-                    type="number"
-                    step="1"
-                    min="0"
-                    value={stockSimple}
-                    onChange={(e) => setStockSimple(e.target.value)}
-                    aria-invalid={Boolean(errors.stockSimple)}
-                    className="font-mono"
-                  />
-                  {errors.stockSimple && <FieldError>{errors.stockSimple}</FieldError>}
+                  <InputGroup>
+                    <InputGroupAddon>
+                      <Barcode className="size-3.5 text-muted-foreground" />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      id="edit-prod-sku"
+                      value={skuSimple}
+                      onChange={(e) => setSkuSimple(e.target.value)}
+                      aria-invalid={Boolean(errors.skuSimple)}
+                      className="font-mono uppercase"
+                    />
+                    <InputGroupAddon align="inline-end" className="py-0 pr-1">
+                      <InputGroupButton
+                        size="icon-xs"
+                        onClick={() => setSkuSimple(generateSku(esServicio ? 'SRV' : 'SKU'))}
+                        title="Generar SKU"
+                        aria-label="Generar SKU"
+                        className="text-muted-foreground hover:text-primary"
+                      >
+                        <Sparkles className="text-primary" />
+                      </InputGroupButton>
+                    </InputGroupAddon>
+                  </InputGroup>
+                  <FieldDescription className="text-xs">
+                    Compatible con lector USB o auto-generable.
+                  </FieldDescription>
                 </Field>
-              )}
+
+                <Field data-invalid={Boolean(errors.precioSimple)}>
+                  <FieldLabel htmlFor="edit-prod-precio" className="text-xs font-medium">
+                    Precio de Venta ($) <span className="text-destructive">*</span>
+                  </FieldLabel>
+                  <InputGroup>
+                    <InputGroupAddon>
+                      <DollarSign className="size-3.5 text-muted-foreground" />
+                    </InputGroupAddon>
+                    <Input
+                      id="edit-prod-precio"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={precioSimple}
+                      onChange={(e) => setPrecioSimple(e.target.value)}
+                      aria-invalid={Boolean(errors.precioSimple)}
+                      className="font-mono"
+                    />
+                  </InputGroup>
+                  {errors.precioSimple && <FieldError>{errors.precioSimple}</FieldError>}
+                </Field>
+
+                {esServicio === 0 && (
+                  <Field data-invalid={Boolean(errors.stockSimple)}>
+                    <FieldLabel htmlFor="edit-prod-stock" className="text-xs font-medium">
+                      Stock (uds) <span className="text-destructive">*</span>
+                    </FieldLabel>
+                    <Input
+                      id="edit-prod-stock"
+                      type="number"
+                      step="1"
+                      min="0"
+                      value={stockSimple}
+                      onChange={(e) => setStockSimple(e.target.value)}
+                      aria-invalid={Boolean(errors.stockSimple)}
+                      className="font-mono"
+                    />
+                    {errors.stockSimple && <FieldError>{errors.stockSimple}</FieldError>}
+                  </Field>
+                )}
+              </div>
+
+              <VariacionImageManager
+                imagenes={simpleImagenes}
+                onChange={(next) => {
+                  setSimpleImagenes(next);
+                  if (next.length > 0 && errors.simpleImagenes) {
+                    setErrors((prev) => {
+                      const copy = { ...prev };
+                      delete copy.simpleImagenes;
+                      return copy;
+                    });
+                  }
+                }}
+                required={esServicio === 0}
+                error={errors.simpleImagenes}
+                onTempUploaded={(img) => tempUploadedIdsRef.current.add(img.id)}
+                onTempRemoved={(id) => tempUploadedIdsRef.current.delete(id)}
+              />
             </div>
           )}
 
@@ -441,7 +577,7 @@ export const EditProductoModal: React.FC<EditProductoModalProps> = ({
           {esServicio === 0 && tieneVariantes && (
             <div className="flex flex-col gap-2.5 p-3 bg-muted/20 rounded-lg border border-border">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-foreground">
+                <span className="text-xs font-medium text-foreground">
                   Lista de Variantes ({variantes.length})
                 </span>
                 <Button
@@ -455,90 +591,102 @@ export const EditProductoModal: React.FC<EditProductoModalProps> = ({
                 </Button>
               </div>
 
-              <div className="flex flex-col gap-2 max-h-56 overflow-y-auto pr-1">
+              <div className="flex flex-col gap-2.5 max-h-80 overflow-y-auto pr-1">
                 {variantes.map((v) => (
                   <div
                     key={v.localId}
-                    className="grid grid-cols-12 gap-2 items-center p-2 rounded-md bg-card border border-border"
+                    className="flex flex-col gap-2 p-2.5 rounded-md bg-card border border-border"
                   >
-                    <div className="col-span-12 sm:col-span-4">
-                      <Input
-                        placeholder="Nombre de variante"
-                        value={v.nombre}
-                        onChange={(e) => handleVariantChange(v.localId, 'nombre', e.target.value)}
-                        className="h-8"
-                      />
-                      {errors[`variant_nombre_${v.localId}`] && (
-                        <span className="text-xs text-destructive block mt-0.5">
-                          {errors[`variant_nombre_${v.localId}`]}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="col-span-12 sm:col-span-3">
-                      <InputGroup className="h-8">
-                        <InputGroupInput
-                          placeholder="SKU"
-                          value={v.codigo}
-                          onChange={(e) => handleVariantChange(v.localId, 'codigo', e.target.value)}
-                          className="font-mono uppercase"
+                    <div className="grid grid-cols-12 gap-2 items-center">
+                      <div className="col-span-12 sm:col-span-4">
+                        <Input
+                          placeholder="Nombre de variante"
+                          value={v.nombre}
+                          onChange={(e) => handleVariantChange(v.localId, 'nombre', e.target.value)}
+                          className="h-8"
                         />
-                        <InputGroupAddon align="inline-end" className="py-0 pr-1">
-                          <InputGroupButton
-                            size="icon-xs"
-                            onClick={() => handleVariantChange(v.localId, 'codigo', generateSku('SKU'))}
-                            title="Generar SKU"
-                            aria-label="Generar SKU"
-                            className="text-muted-foreground hover:text-primary"
-                          >
-                            <Sparkles />
-                          </InputGroupButton>
-                        </InputGroupAddon>
-                      </InputGroup>
-                      {errors[`variant_sku_${v.localId}`] && (
-                        <span className="text-xs text-destructive block mt-0.5">
-                          {errors[`variant_sku_${v.localId}`]}
-                        </span>
-                      )}
+                        {errors[`variant_nombre_${v.localId}`] && (
+                          <span className="text-xs text-destructive block mt-0.5">
+                            {errors[`variant_nombre_${v.localId}`]}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="col-span-12 sm:col-span-3">
+                        <InputGroup className="h-8">
+                          <InputGroupInput
+                            placeholder="SKU"
+                            value={v.codigo}
+                            onChange={(e) => handleVariantChange(v.localId, 'codigo', e.target.value)}
+                            className="font-mono uppercase"
+                          />
+                          <InputGroupAddon align="inline-end" className="py-0 pr-1">
+                            <InputGroupButton
+                              size="icon-xs"
+                              onClick={() => handleVariantChange(v.localId, 'codigo', generateSku('SKU'))}
+                              title="Generar SKU"
+                              aria-label="Generar SKU"
+                              className="text-muted-foreground hover:text-primary"
+                            >
+                              <Sparkles />
+                            </InputGroupButton>
+                          </InputGroupAddon>
+                        </InputGroup>
+                        {errors[`variant_sku_${v.localId}`] && (
+                          <span className="text-xs text-destructive block mt-0.5">
+                            {errors[`variant_sku_${v.localId}`]}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="col-span-5 sm:col-span-2">
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="Precio $"
+                          value={v.precioBase}
+                          onChange={(e) => handleVariantChange(v.localId, 'precioBase', e.target.value)}
+                          className="h-8 font-mono"
+                        />
+                      </div>
+
+                      <div className="col-span-5 sm:col-span-2">
+                        <Input
+                          type="number"
+                          step="1"
+                          min="0"
+                          placeholder="Stock"
+                          value={v.stock}
+                          onChange={(e) => handleVariantChange(v.localId, 'stock', e.target.value)}
+                          className="h-8 font-mono"
+                        />
+                      </div>
+
+                      <div className="col-span-2 sm:col-span-1 flex justify-end sm:justify-center">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          disabled={variantes.length <= 1}
+                          onClick={() => handleRemoveVariantRow(v.localId)}
+                          aria-label="Eliminar variante"
+                          className="text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2 />
+                        </Button>
+                      </div>
                     </div>
 
-                    <div className="col-span-5 sm:col-span-2">
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="Precio $"
-                        value={v.precioBase}
-                        onChange={(e) => handleVariantChange(v.localId, 'precioBase', e.target.value)}
-                        className="h-8 font-mono"
-                      />
-                    </div>
-
-                    <div className="col-span-5 sm:col-span-2">
-                      <Input
-                        type="number"
-                        step="1"
-                        min="0"
-                        placeholder="Stock"
-                        value={v.stock}
-                        onChange={(e) => handleVariantChange(v.localId, 'stock', e.target.value)}
-                        className="h-8 font-mono"
-                      />
-                    </div>
-
-                    <div className="col-span-2 sm:col-span-1 flex justify-end sm:justify-center">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled={variantes.length <= 1}
-                        onClick={() => handleRemoveVariantRow(v.localId)}
-                        aria-label="Eliminar variante"
-                        className="text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 />
-                      </Button>
-                    </div>
+                    <VariacionImageManager
+                      compact
+                      imagenes={v.imagenes}
+                      onChange={(next) => handleVariantImagenesChange(v.localId, next)}
+                      required
+                      error={errors[`variant_imagenes_${v.localId}`]}
+                      onTempUploaded={(img) => tempUploadedIdsRef.current.add(img.id)}
+                      onTempRemoved={(id) => tempUploadedIdsRef.current.delete(id)}
+                    />
                   </div>
                 ))}
               </div>
@@ -546,7 +694,7 @@ export const EditProductoModal: React.FC<EditProductoModalProps> = ({
           )}
 
           <DialogFooter className="mt-2">
-            <Button type="button" variant="outline" size="sm" onClick={onClose}>
+            <Button type="button" variant="outline" size="sm" onClick={() => handleClose(false)}>
               Cancelar
             </Button>
             <Button

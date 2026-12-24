@@ -1,0 +1,266 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T19:02:00-06:00",
+  "title": "Design System: TicketFlow",
+  "extensions": {
+    "colorMeta": {
+      "signal-ember": {
+        "role": "primary",
+        "displayName": "Signal Ember",
+        "canonical": "oklch(0.67 0.19 36)",
+        "tonalRamp": [
+          "oklch(0.24 0.08 36)",
+          "oklch(0.35 0.12 36)",
+          "oklch(0.46 0.15 36)",
+          "oklch(0.57 0.18 36)",
+          "oklch(0.67 0.19 36)",
+          "oklch(0.76 0.14 36)",
+          "oklch(0.86 0.08 36)",
+          "oklch(0.95 0.03 36)"
+        ]
+      },
+      "burnt-rust": {
+        "role": "primary",
+        "displayName": "Burnt Rust",
+        "canonical": "oklch(0.51 0.15 36)",
+        "tonalRamp": [
+          "oklch(0.22 0.07 36)",
+          "oklch(0.32 0.10 36)",
+          "oklch(0.42 0.13 36)",
+          "oklch(0.51 0.15 36)",
+          "oklch(0.62 0.15 36)",
+          "oklch(0.73 0.11 36)",
+          "oklch(0.84 0.06 36)",
+          "oklch(0.94 0.02 36)"
+        ]
+      },
+      "graphite-ink": {
+        "role": "neutral",
+        "displayName": "Graphite Ink",
+        "canonical": "oklch(0.305 0 0)",
+        "tonalRamp": [
+          "oklch(0.16 0 0)",
+          "oklch(0.24 0 0)",
+          "oklch(0.305 0 0)",
+          "oklch(0.42 0 0)",
+          "oklch(0.56 0 0)",
+          "oklch(0.72 0 0)",
+          "oklch(0.86 0 0)",
+          "oklch(0.96 0 0)"
+        ]
+      },
+      "alabaster-canvas": {
+        "role": "neutral",
+        "displayName": "Alabaster Canvas",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(0.18 0 0)",
+          "oklch(0.30 0 0)",
+          "oklch(0.45 0 0)",
+          "oklch(0.60 0 0)",
+          "oklch(0.75 0 0)",
+          "oklch(0.88 0 0)",
+          "oklch(0.96 0 0)",
+          "oklch(1 0 0)"
+        ]
+      },
+      "obsidian-canvas": {
+        "role": "neutral",
+        "displayName": "Obsidian Canvas",
+        "canonical": "oklch(0.178 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.178 0 0)",
+          "oklch(0.22 0 0)",
+          "oklch(0.32 0 0)",
+          "oklch(0.48 0 0)",
+          "oklch(0.65 0 0)",
+          "oklch(0.82 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Main view titles (Taller, POS, Inventario, Corte de Caja)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card titles, dialogs, drawers, and contextual SiteHeader title."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Primary interface copy, descriptions (max-w-2xl), and table rows."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Form labels, compact badges, metadata, and helper captions."
+      },
+      "mono": {
+        "displayName": "Monospace",
+        "purpose": "Ticket folios, SKUs, barcodes, keyboard shortcuts, and currency figures."
+      }
+    },
+    "shadows": [
+      {
+        "name": "flat-default",
+        "value": "none",
+        "purpose": "All cards, buttons, inputs, and tables remain flat with 1px hairline borders."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 2px rgba(243, 99, 47, 0.4)",
+        "purpose": "Keyboard focus indicator using Signal Ember."
+      },
+      {
+        "name": "frosted-backdrop",
+        "value": "blur(24px)",
+        "purpose": "macOS-style translucent blur on sticky header, dialogs, sheets, popovers, and toasts."
+      }
+    ],
+    "motion": [
+      {
+        "name": "duration-fast",
+        "value": "150ms",
+        "purpose": "Default hover, focus, and state transition duration."
+      },
+      {
+        "name": "ease-editorial",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Smooth exponential curve for floating surfaces and micro-interactions."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "Disables entry/exit animations and transitions for motion-sensitive users."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" },
+      { "name": "2xl", "value": "1536px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast primary action trigger for submitting forms, advancing tickets, or closing sales.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg><span>Nuevo Ticket</span></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: var(--radius-md, 8px); border: 1px solid transparent; background: var(--primary, #2f2f2f); color: var(--primary-foreground, #ffffff); font-family: var(--font-sans, Inter, sans-serif); font-size: 14px; font-weight: 500; letter-spacing: -0.012em; cursor: pointer; box-shadow: none; transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-primary:hover { opacity: 0.9; } .ds-btn-primary:focus-visible { outline: none; border-color: var(--ring, #f3632f); box-shadow: 0 0 0 2px rgba(243, 99, 47, 0.4); }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary framed action button with 1px hairline border and subtle hover surface.",
+      "html": "<button type=\"button\" class=\"ds-btn-outline\">Recontar Gaveta</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: var(--radius-md, 8px); border: 1px solid var(--border, #1818180f); background: var(--background, #ffffff); color: var(--foreground, #151515); font-family: var(--font-sans, Inter, sans-serif); font-size: 14px; font-weight: 500; letter-spacing: -0.012em; cursor: pointer; box-shadow: none; transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-outline:hover { background: var(--accent, #f1f1f1); } .ds-btn-outline:focus-visible { outline: none; border-color: var(--ring, #f3632f); box-shadow: 0 0 0 2px rgba(243, 99, 47, 0.4); }"
+    },
+    {
+      "name": "Destructive Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Tinted Burnt Rust action button for cancellations, deletions, and critical audit confirmations.",
+      "html": "<button type=\"button\" class=\"ds-btn-destructive\">Cancelar Orden</button>",
+      "css": ".ds-btn-destructive { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: var(--radius-md, 8px); border: 1px solid rgba(183, 65, 14, 0.2); background: rgba(183, 65, 14, 0.1); color: var(--destructive, #b7410e); font-family: var(--font-sans, Inter, sans-serif); font-size: 14px; font-weight: 500; letter-spacing: -0.012em; cursor: pointer; box-shadow: none; transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-destructive:hover { background: rgba(183, 65, 14, 0.2); } .ds-btn-destructive:focus-visible { outline: none; border-color: var(--destructive, #b7410e); box-shadow: 0 0 0 2px rgba(183, 65, 14, 0.25); }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Flat technical input field with 1px border and Signal Ember focus ring.",
+      "html": "<input type=\"text\" class=\"ds-input\" placeholder=\"Buscar folio, equipo o cliente...\" />",
+      "css": ".ds-input { width: 100%; height: 36px; padding: 4px 12px; border-radius: var(--radius-md, 8px); border: 1px solid var(--input, #00000017); background: var(--background, #ffffff); color: var(--foreground, #151515); font-family: var(--font-sans, Inter, sans-serif); font-size: 14px; letter-spacing: -0.012em; box-shadow: none; transition: border-color 150ms, box-shadow 150ms; } .ds-input::placeholder { color: var(--muted-foreground, #6e6e73); } .ds-input:focus-visible { outline: none; border-color: var(--ring, #f3632f); box-shadow: 0 0 0 2px rgba(243, 99, 47, 0.35); }"
+    },
+    {
+      "name": "Editorial Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat tonal container with 1px hairline border, medium-weight title, and tabular metric.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-label\">Taller Activo</div><div class=\"ds-card-value\">14</div><div class=\"ds-card-meta\">Órdenes en diagnóstico y servicio</div></div>",
+      "css": ".ds-card { display: flex; flex-direction: column; gap: 6px; padding: 24px; border-radius: var(--radius-lg, 12px); border: 1px solid var(--border, #1818180f); background: var(--card, #fafafa); color: var(--card-foreground, #1d1d1f); box-shadow: none; font-family: var(--font-sans, Inter, sans-serif); } .ds-card-label { font-size: 14px; font-weight: 500; color: var(--muted-foreground, #6e6e73); } .ds-card-value { font-size: 24px; font-weight: 500; letter-spacing: -0.026em; font-variant-numeric: tabular-nums; color: var(--foreground, #151515); } .ds-card-meta { font-size: 12px; color: var(--muted-foreground, #6e6e73); }"
+    },
+    {
+      "name": "Neutral Badge",
+      "kind": "chip",
+      "refersTo": "badge-secondary",
+      "description": "Compact monochrome tag for payment methods, item types, and neutral counts.",
+      "html": "<span class=\"ds-badge-secondary\">En Diagnóstico</span>",
+      "css": ".ds-badge-secondary { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 2px 8px; border-radius: 6px; border: 1px solid transparent; background: var(--secondary, #f1f1f1); color: var(--secondary-foreground, #151515); font-family: var(--font-sans, Inter, sans-serif); font-size: 12px; font-weight: 500; white-space: nowrap; }"
+    },
+    {
+      "name": "Alert Badge",
+      "kind": "chip",
+      "refersTo": "badge-destructive",
+      "description": "Restrained Burnt Rust badge reserved for closed register alerts, out-of-stock items, or cancelled orders.",
+      "html": "<span class=\"ds-badge-destructive\">Caja Cerrada</span>",
+      "css": ".ds-badge-destructive { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(183, 65, 14, 0.25); background: rgba(183, 65, 14, 0.1); color: var(--destructive, #b7410e); font-family: var(--font-sans, Inter, sans-serif); font-size: 12px; font-weight: 500; white-space: nowrap; }"
+    },
+    {
+      "name": "Sidebar Nav Item",
+      "kind": "nav",
+      "refersTo": "sidebar-item-active",
+      "description": "Inset sidebar navigation link with 1.75px icon stroke and subtle active tonal surface.",
+      "html": "<a href=\"#\" class=\"ds-nav-item ds-nav-active\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z\"/></svg><span>Taller</span></a>",
+      "css": ".ds-nav-item { display: flex; align-items: center; gap: 8px; height: 36px; padding: 8px 12px; border-radius: var(--radius-md, 8px); color: var(--muted-foreground, #6e6e73); text-decoration: none; font-family: var(--font-sans, Inter, sans-serif); font-size: 14px; font-weight: 400; transition: background-color 150ms, color 150ms; } .ds-nav-item:hover, .ds-nav-active { background: var(--sidebar-accent, #f1f1f1); color: var(--sidebar-accent-foreground, #151515); font-weight: 500; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Precision Bench",
+    "overview": "TicketFlow adopta la estética de una mesa de trabajo técnica calibrada al estilo de las herramientas nativas de desarrollo en macOS: silenciosa, monocromática y libre de ornamento. Toda la interfaz se construye exclusivamente con tokens semánticos estándar de shadcn/ui y primitivas accesibles de Base UI, priorizando la legibilidad inmediata de folios, montos y estados operativos en entornos de mostrador y taller.\n\nLa jerarquía visual se resuelve mediante espacio en blanco generoso, separación por capas tonales y bordes hairline de 1px, sin recurrir a sombras pesadas ni gradientes llamativos. El color queda contenido a una escala acromática de grises, blanco y negro, reservando el acento naranja cálido únicamente para anillos de foco, indicadores puntuales de estado activo y alertas destructivas.\n\nSe rechazan explícitamente los badges multicolor saturados, las sombras elevadas (`shadow-md`–`shadow-2xl`), los efectos decorativos de brillo o bordes animados (`MetalFx`, `BorderBeam`, `ThinkingOrb`) y cualquier token propietario fuera del esquema estándar de shadcn/ui.",
+    "keyCharacteristics": [
+      "Sistema 100% compatible con tokens estándar de shadcn/ui en modo claro y modo oscuro sobre Tailwind CSS v4.",
+      "Escala monocromática estricta con acento naranja mínimo para foco e indicadores puntuales.",
+      "Superficies flotantes translúcidas tipo cristal esmerilado macOS con desenfoque de fondo y borde de 1px.",
+      "Tipografía editorial en Inter Variable de peso medio (500) con tracking negativo y precisión tabular monospace.",
+      "Micro-interacciones rápidas de 150ms con curva exponencial suave y respeto absoluto a `prefers-reduced-motion`."
+    ],
+    "rules": [
+      {
+        "name": "The Monochrome Quiet Rule",
+        "body": "El acento naranja (`signal-ember`) y el tono destructivo (`burnt-rust`) ocupan menos del 5% de cualquier pantalla; todo estado neutro, informativo o exitoso se expresa mediante contraste tipográfico y capas grises.",
+        "section": "colors"
+      },
+      {
+        "name": "The Standard Token Rule",
+        "body": "Ningún componente puede usar colores fijos de Tailwind (`emerald-*`, `amber-*`, `sky-*`, `gray-*`) ni valores hexadecimales literales fuera de la hoja de estilos raíz; toda superficie y texto debe consumir variables semánticas estándar de shadcn/ui.",
+        "section": "colors"
+      },
+      {
+        "name": "The Medium-Weight Authority Rule",
+        "body": "Los encabezados (`h1`, `h2`, `h3`) y títulos de tarjetas o modales utilizan peso medio (`500`) con tracking cerrado (`-0.026em`); se prohíbe el uso de `font-bold`, `font-extrabold` o `font-black` en la interfaz de trabajo.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Precision Rule",
+        "body": "Toda cifra monetaria, contador de inventario, folio o diferencia de arqueo debe renderizarse con alineación tabular (`tabular-nums`) y tipografía monospace para evitar saltos horizontales al actualizarse.",
+        "section": "typography"
+      },
+      {
+        "name": "The Zero-Shadow Glass Rule",
+        "body": "Cards, botones, inputs y tablas permanecen completamente planos (`shadow-none`) delimitados por `border border-border`. Las superficies flotantes y adheridas (cabecera sticky, diálogos, drawers, popovers, selectores y notificaciones) usan fondo translúcido (`bg-popover`) con desenfoque de fondo (`backdrop-blur-xl`, `24px`) y borde hairline de 1px, sin `shadow-md`, `shadow-lg` ni `shadow-2xl`.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do usar exclusivamente tokens semánticos estándar de shadcn/ui (`bg-background`, `bg-card`, `bg-popover`, `text-foreground`, `text-muted-foreground`, `border-border`) para garantizar paridad total entre modo claro y modo oscuro.",
+      "Do aplicar `font-medium` (`500`) y `tracking-[-0.026em]` en encabezados (`h1`, `h2`, `h3`) y títulos de diálogo/tarjeta, manteniendo `letter-spacing: -0.012em` en el texto base.",
+      "Do mantener todas las tarjetas, botones e inputs sin sombra (`shadow-none`) y aplicar `bg-popover backdrop-blur-xl border border-border` en superficies flotantes y cabeceras adheridas.",
+      "Do importar iconos únicamente de `lucide-react` con trazo fino (`strokeWidth={1.75}`) y tamaño contenido (`size-3.5` o `size-4`).",
+      "Do respetar `motion-safe:` y `motion-reduce:` en toda transición o animación, manteniéndolas en `150ms` con curva `ease-[cubic-bezier(0.16,1,0.3,1)]`.",
+      "Do envolver cifras monetarias y contadores dinámicos en `<NumberFlow />` con `tabular-nums` y acotar bloques de descripción a `max-w-2xl`."
+    ],
+    "donts": [
+      "Don't crear tokens CSS custom fuera del esquema estándar de shadcn/ui (como `--base-*`, `--brand-*` o `--font-heading`) ni clases utilitarias propietarias.",
+      "Don't usar colores Tailwind fijos (`emerald-*`, `amber-*`, `sky-*`, `purple-*`, `gray-*`, `bg-white`, `bg-black`) ni valores hexadecimales hardcodeados en componentes JSX (salvo estilos aislados de impresión térmica en `#printable-receipt`).",
+      "Don't añadir sombras pesadas (`shadow-sm`, `shadow-md`, `shadow-lg`, `shadow-2xl`) ni efectos decorativos externos (`MetalFx`, `BorderBeam`, `ThinkingOrb`).",
+      "Don't usar `font-bold`, `font-extrabold` o `font-black` en la interfaz operativa, ni forzar la clase `dark` dentro de portales como `SelectContent`.",
+      "Don't usar utilidades `space-y-*` o `space-x-*`; maquetar siempre con `flex` o `grid` y `gap-*`."
+    ]
+  }
+}

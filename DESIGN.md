@@ -1,288 +1,292 @@
 ---
-version: 2.0
-name: TicketFlow (Modern Shadcn Dashboard × OKLCH Dual-Theme & Operational Craft)
-website: "https://ticketflow.dev"
-description: A modern, high-density POS and workshop management system built on standard free shadcn/ui and Base UI primitives. Features a collapsible inset sidebar layout, a unified contextual header, responsive KPI metric cards with container queries, and a pristine OKLCH neutral palette supporting both Dark and Light themes with instant toggle.
-
-seo:
-  title: "TicketFlow Design System — Modern Shadcn Inset Dashboard with OKLCH Dual Theme"
-  metaDescription: "A developer-grade operational design system built with standard shadcn/ui, Base UI, collapsible inset sidebar navigation, container queries, and an OKLCH neutral palette for dark and light modes."
-  highlights:
-    - "Standard free shadcn/ui + Base UI accessible architecture — zero external paid registries"
-    - "Collapsible Inset Sidebar navigation (`variant='inset'`) with `Ctrl+B` toggle, active badges, and mobile drawer"
-    - "Dual-Theme OKLCH color system — seamless Light and Dark modes with clean neutral surfaces and 1px hairline borders"
-    - "KPI Metric Cards (`SectionCards`) powered by container queries (`@container/main`, `@container/card`) and dynamic elevation gradients"
-    - "Geist Variable headings and Nunito Sans Variable body typography with responsive root rem scale (17px mobile / 18px desktop) and monospace precision for serials, prices, and barcodes"
-    - "Contextual SiteHeader with live cash shift balance (`NumberFlow`), fast shortcuts, and theme switcher (`ModeToggle`)"
-  tags:
-    - "Developer Tools & SaaS"
-    - "POS & Retail Operations"
-    - "Repair Workshop Management"
-    - "Shadcn UI & Base UI"
-  lastUpdated: "2026-11-08"
-  author:
-    name: "TicketFlow Engineering & Design"
-    url: "https://ticketflow.dev"
-  opening: |
-    TicketFlow is an operational desktop and mobile system engineered for fast retail point-of-sale and repair workshop management. Built on standard free shadcn/ui and Base UI components, it marries the mechanical density and tactile clarity of modern developer tools with the fluid responsiveness of modern SaaS dashboard design.
-
-    The architecture centers on a collapsible inset sidebar (`variant="inset"`), a floating work canvas with 1px border contrast, and a unified top header that keeps live cash shift balances and operator identity always visible. The theme is built on standard OKLCH neutral color ladders, providing high-contrast readability in both Dark and Light modes.
-
-  questions:
-    - id: "dashboard-architecture"
-      title: "What is TicketFlow's dashboard layout structure?"
-      answer: "TicketFlow uses the standard shadcn collapsible inset sidebar pattern. The layout consists of `SidebarProvider` with CSS variables `--sidebar-width: 16.5rem` and `--header-height: 3.5rem`, `AppSidebar` with `collapsible='icon'` and `variant='inset'`, and `SidebarInset` containing the sticky `SiteHeader` and a container-query-enabled main viewport (`@container/main`). On screens below 768px, the sidebar automatically transforms into an accessible touch-friendly Sheet drawer."
-    - id: "theming-and-colors"
-      title: "How does the theming and dark/light mode work?"
-      answer: "The theme system is 100% standard CSS variables using OKLCH neutral scales (`--base-50` through `--base-1000`). It supports Dark mode (deep `oklch(0.145 0 0)` canvas with `oklch(0.205 0 0)` cards and 10% alpha borders) and Light mode (crisp `oklch(1 0 0)` canvas with `oklch(0.922 0 0)` borders). Users can toggle between Dark, Light, and System preference via the `ModeToggle` in the header."
-    - id: "components-and-dependencies"
-      title: "What component library powers TicketFlow?"
-      answer: "TicketFlow uses 100% free, standard open-source shadcn/ui built on `@base-ui/react` primitives (base-mira style). There are zero dependencies on paid kits or closed registries. All dashboard components (`AppSidebar`, `SiteHeader`, `SectionCards`, `sidebar.tsx`) are local, customizable code in the repository."
-    - id: "typography"
-      title: "What typography does TicketFlow use?"
-      answer: "Nunito Sans Variable (body) and Geist Variable (headings) are paired with a responsive root `rem` scale (`17px` mobile, `18px` desktop >= 768px) and natural body tracking (`0` on body, with tighter tracking `-0.2px` to `-0.6px` reserved for headings). Monospace type (JetBrains Mono / Geist Mono) is strictly reserved for ticket folios (`#TK-1001`), barcodes, monetary figures, and keyboard shortcuts."
-
+name: TicketFlow
+description: "Estación de trabajo minimalista editorial y técnica para taller y punto de venta, construida con tokens y primitivas estándar de shadcn/ui y Base UI."
 colors:
-  # Base Neutral Scale (OKLCH)
-  base-50: "oklch(0.96 0 0)"
-  base-100: "oklch(0.967 0.0027 286.38)"
-  base-200: "oklch(0.92 0.0053 286.32)"
-  base-300: "oklch(0.871 0.008 286.29)"
-  base-400: "oklch(0.705 0.012 286.07)"
-  base-500: "oklch(0.552 0.016 285.94)"
-  base-600: "oklch(0.5 0.01 286.04)"
-  base-700: "oklch(0.37 0.012 285.81)"
-  base-800: "oklch(0.274 0.008 286.03)"
-  base-900: "oklch(0.21 0.0053 285.89)"
-  base-950: "oklch(0.141 0.004 285.83)"
-  base-1000: "oklch(0.096 0.0027 285.79)"
-
-  # Light Mode Tokens
-  light:
-    background: "oklch(1 0 0)"
-    foreground: "oklch(0.145 0 0)"
-    card: "oklch(1 0 0)"
-    card-foreground: "oklch(0.145 0 0)"
-    popover: "oklch(1 0 0)"
-    popover-foreground: "oklch(0.145 0 0)"
-    primary: "oklch(0.205 0 0)"
-    primary-foreground: "oklch(0.985 0 0)"
-    secondary: "oklch(0.97 0 0)"
-    secondary-foreground: "oklch(0.205 0 0)"
-    muted: "oklch(0.97 0 0)"
-    muted-foreground: "oklch(0.556 0 0)"
-    accent: "oklch(0.97 0 0)"
-    accent-foreground: "oklch(0.205 0 0)"
-    border: "oklch(0.922 0 0)"
-    input: "oklch(0.922 0 0)"
-    sidebar: "oklch(0.985 0 0)"
-    sidebar-border: "oklch(0.922 0 0)"
-
-  # Dark Mode Tokens
-  dark:
-    background: "oklch(0.145 0 0)"
-    foreground: "oklch(0.985 0 0)"
-    card: "oklch(0.205 0 0)"
-    card-foreground: "oklch(0.985 0 0)"
-    popover: "oklch(0.205 0 0)"
-    popover-foreground: "oklch(0.985 0 0)"
-    primary: "oklch(0.922 0 0)"
-    primary-foreground: "oklch(0.205 0 0)"
-    secondary: "oklch(0.269 0 0)"
-    secondary-foreground: "oklch(0.985 0 0)"
-    muted: "oklch(0.269 0 0)"
-    muted-foreground: "oklch(0.708 0 0)"
-    accent: "oklch(0.269 0 0)"
-    accent-foreground: "oklch(0.985 0 0)"
-    border: "oklch(1 0 0 / 10%)"
-    input: "oklch(1 0 0 / 15%)"
-    sidebar: "oklch(0.205 0 0)"
-    sidebar-border: "oklch(1 0 0 / 10%)"
-
-  # Brand & Status Accents
-  brand-red: "#ff6161"
-  status-success: "#59d499"
-  status-warning: "#ffc533"
-  status-danger: "#ff6161"
-  status-info: "#57c1ff"
-
+  signal-ember: "#f3632f"
+  burnt-rust: "#b7410e"
+  burnt-rust-dark: "#e8743f"
+  graphite-ink: "#2f2f2f"
+  obsidian-text: "#151515"
+  carbon-title: "#1d1d1f"
+  pewter-muted: "#6e6e73"
+  silver-chart: "#a0a0a0"
+  alabaster-canvas: "#ffffff"
+  alabaster-card: "#fafafa"
+  alabaster-popover: "#fafafadb"
+  mist-surface: "#f1f1f1"
+  hairline-light: "#1818180f"
+  input-hairline-light: "#00000017"
+  obsidian-canvas: "#111111"
+  obsidian-sidebar: "#161716"
+  obsidian-card: "#1a1b1a"
+  obsidian-popover: "#242625db"
+  chalk-primary: "#eeeeee"
+  chalk-text: "#f3f3f3"
+  frost-title: "#f5f5f7"
+  ash-muted: "#a1a1a6"
+  slate-chart: "#858585"
+  frost-surface-dark: "#ffffff1a"
+  hairline-dark: "#ffffff1c"
 typography:
   headline:
-    fontFamily: Geist Variable, -apple-system, sans-serif
-    fontSize: 28px
-    fontWeight: 600
-    lineHeight: 1.20
-    letterSpacing: -0.6px
-  heading-xl:
-    fontFamily: Geist Variable, -apple-system, sans-serif
-    fontSize: 24px
-    fontWeight: 600
-    lineHeight: 1.30
-    letterSpacing: -0.4px
-  heading-lg:
-    fontFamily: Geist Variable, -apple-system, sans-serif
-    fontSize: 20px
-    fontWeight: 600
-    lineHeight: 1.35
-    letterSpacing: -0.3px
-  heading-md:
-    fontFamily: Geist Variable, -apple-system, sans-serif
-    fontSize: 18px
+    fontFamily: '"Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: "1.25rem"
     fontWeight: 500
-    lineHeight: 1.40
-    letterSpacing: -0.2px
+    lineHeight: 1.25
+    letterSpacing: "-0.026em"
+  title:
+    fontFamily: '"Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: "1rem"
+    fontWeight: 500
+    lineHeight: 1.35
+    letterSpacing: "-0.026em"
   body:
-    fontFamily: Nunito Sans Variable, -apple-system, sans-serif
-    fontSize: "1rem (17px mobile / 18px >= 768px)"
+    fontFamily: '"Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: "0.875rem"
     fontWeight: 400
-    lineHeight: 1.50
-    letterSpacing: 0
-  body-sm:
-    fontFamily: Nunito Sans Variable, -apple-system, sans-serif
-    fontSize: "0.875rem (14.88px mobile / 15.75px >= 768px)"
-    fontWeight: 400
-    lineHeight: 1.50
-    letterSpacing: 0
-  caption:
-    fontFamily: Nunito Sans Variable, -apple-system, sans-serif
-    fontSize: "0.75rem (12.75px mobile / 13.5px >= 768px)"
-    fontWeight: 400
-    lineHeight: 1.40
-    letterSpacing: 0.1px
+    lineHeight: 1.5
+    letterSpacing: "-0.012em"
+  label:
+    fontFamily: '"Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: "0.75rem"
+    fontWeight: 500
+    lineHeight: 1.4
+    letterSpacing: "-0.012em"
   mono:
-    fontFamily: "JetBrains Mono", "Geist Mono", monospace
-    fontSize: 13px
-    fontWeight: 400
-    lineHeight: 1.50
-    letterSpacing: 0
-
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace'
+    fontSize: "0.8125rem"
+    fontWeight: 500
+    lineHeight: 1.4
+    letterSpacing: "0em"
 rounded:
-  sm: "calc(var(--radius) - 4px)"
-  md: "calc(var(--radius) - 2px)"
-  lg: "var(--radius)" # 0.875rem
-  xl: "calc(var(--radius) + 4px)"
-  "2xl": "calc(var(--radius) + 8px)"
-  "3xl": "calc(var(--radius) + 12px)"
-  "4xl": "calc(var(--radius) + 16px)"
+  sm: "0.5rem"
+  md: "0.625rem"
+  lg: "0.75rem"
+  xl: "1rem"
   pill: "9999px"
-
+spacing:
+  xs: "0.25rem"
+  sm: "0.5rem"
+  md: "1rem"
+  lg: "1.5rem"
+  xl: "2rem"
+components:
+  button-primary:
+    backgroundColor: "{colors.graphite-ink}"
+    textColor: "{colors.alabaster-canvas}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    padding: "0 12px"
+    height: "36px"
+  button-outline:
+    backgroundColor: "{colors.alabaster-canvas}"
+    textColor: "{colors.obsidian-text}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    padding: "0 12px"
+    height: "36px"
+  button-secondary:
+    backgroundColor: "{colors.mist-surface}"
+    textColor: "{colors.obsidian-text}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    padding: "0 12px"
+    height: "36px"
+  button-ghost:
+    backgroundColor: "transparent"
+    textColor: "{colors.pewter-muted}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    padding: "0 12px"
+    height: "36px"
+  button-destructive:
+    backgroundColor: "{colors.burnt-rust}"
+    textColor: "{colors.alabaster-canvas}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    padding: "0 12px"
+    height: "36px"
+  card:
+    backgroundColor: "{colors.alabaster-card}"
+    textColor: "{colors.carbon-title}"
+    typography: "{typography.body}"
+    rounded: "{rounded.lg}"
+    padding: "24px"
+  input:
+    backgroundColor: "{colors.alabaster-canvas}"
+    textColor: "{colors.obsidian-text}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    padding: "4px 12px"
+    height: "36px"
+  badge-secondary:
+    backgroundColor: "{colors.mist-surface}"
+    textColor: "{colors.obsidian-text}"
+    typography: "{typography.label}"
+    rounded: "6px"
+    padding: "2px 8px"
+    height: "20px"
+  badge-destructive:
+    backgroundColor: "{colors.burnt-rust}"
+    textColor: "{colors.alabaster-canvas}"
+    typography: "{typography.label}"
+    rounded: "6px"
+    padding: "2px 8px"
+    height: "20px"
+  sidebar-item-active:
+    backgroundColor: "{colors.mist-surface}"
+    textColor: "{colors.obsidian-text}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    padding: "8px 12px"
+    height: "36px"
 ---
 
-# TicketFlow Design System Guide
+# Design System: TicketFlow
 
-> **Scope:** Global design system for all TicketFlow frontend applications (`apps/web` today, and future customer-facing interfaces such as `apps/portal`). Tokens, typography, OKLCH neutral surfaces, and interaction discipline defined here are shared across every web client.
+## Overview
 
-## 1. Dashboard Layout Architecture
+**Creative North Star: "The Precision Bench"**
 
-TicketFlow employs a modern collapsible inset layout structured in four cooperating layers:
+TicketFlow adopta la estética de una mesa de trabajo técnica calibrada al estilo de las herramientas nativas de desarrollo en macOS: silenciosa, monocromática y libre de ornamento. Toda la interfaz se construye exclusivamente con tokens semánticos estándar de shadcn/ui y primitivas accesibles de Base UI, priorizando la legibilidad inmediata de folios, montos y estados operativos en entornos de mostrador y taller.
 
-```mermaid
-flowchart TD
-    SP["SidebarProvider (--sidebar-width: 16.5rem, --header-height: 3.5rem)"]
-    AS["AppSidebar (variant='inset', collapsible='icon')"]
-    SI["SidebarInset (Floating workspace canvas)"]
-    SH["SiteHeader (Sticky h-14, SidebarTrigger, Title, Turno Widget, ModeToggle)"]
-    MC["Main Canvas (@container/main p-4 lg:p-6 max-w-7xl)"]
-    SC["SectionCards (KPI Metric Cards Grid)"]
-    OUT["Outlet (Taller, POS Terminal, Historial, Corte de Caja)"]
+La jerarquía visual se resuelve mediante espacio en blanco generoso, separación por capas tonales y bordes hairline de 1px, sin recurrir a sombras pesadas ni gradientes llamativos. El color queda contenido a una escala acromática de grises, blanco y negro, reservando el acento naranja cálido únicamente para anillos de foco, indicadores puntuales de estado activo y alertas destructivas.
 
-    SP --> AS
-    SP --> SI
-    SI --> SH
-    SI --> MC
-    MC --> SC
-    MC --> OUT
-```
+Se rechazan explícitamente los badges multicolor saturados, las sombras elevadas (`shadow-md`–`shadow-2xl`), los efectos decorativos de brillo o bordes animados (`MetalFx`, `BorderBeam`, `ThinkingOrb`) y cualquier token propietario fuera del esquema estándar de shadcn/ui.
 
-### 1.1 AppSidebar (`apps/web/src/components/layout/AppSidebar.tsx`)
-- **Header:** Brand mark with icon container, "TicketFlow" title, and version badge.
-- **Operaciones:** Core modules (`/taller`, `/pos`, `/pos/historial`, `/corte-caja`) with active state indicators and live counts (e.g. active tickets badge).
-- **Acciones Rápidas:** Direct action triggers for "Nuevo Ticket" and "Abrir Turno / Arqueo".
-- **Footer:** Operator card with user avatar, name, role badge, and quick screen lock action.
-- **SidebarRail:** Interactive edge rail allowing click/drag collapse, paired with the universal `Ctrl+B` / `Cmd+B` keyboard shortcut.
-- **Mobile Sheet:** Automatically renders as an off-canvas drawer on viewport widths below `768px`.
+**Key Characteristics:**
+- Sistema 100% compatible con tokens estándar de shadcn/ui en modo claro y modo oscuro sobre Tailwind CSS v4.
+- Escala monocromática estricta con acento naranja mínimo para foco e indicadores puntuales.
+- Superficies flotantes translúcidas tipo cristal esmerilado macOS con desenfoque de fondo y borde de 1px.
+- Tipografía editorial en Inter Variable de peso medio (500) con tracking negativo y precisión tabular monospace.
+- Micro-interacciones rápidas de 150ms con curva exponencial suave y respeto absoluto a `prefers-reduced-motion`.
 
-### 1.2 SiteHeader (`apps/web/src/components/layout/SiteHeader.tsx`)
-- **Left Cluster:** `SidebarTrigger` toggle button, vertical separator, and active route title with module icon.
-- **Right Cluster:**
-  - **Live Cash Drawer Pill:** Real-time shift indicator with green checkmark, Shift ID, and animated currency calculation via `<NumberFlow />`.
-  - **ModeToggle:** Instant theme cycling between Dark, Light, and System modes.
-  - **User Lock Action:** One-click screen lock for operator handoff.
+## Colors
 
----
+La paleta vive en escala de grises neutros de alto contraste para ambos modos, dejando al naranja como única señal cromática funcional del sistema.
 
-## 2. KPI Metric Cards (`SectionCards`)
+### Primary
+- **Signal Ember** (`signal-ember`): reservado exclusivamente para el anillo de foco (`--ring`), indicadores puntuales de turno activo y la serie principal de métricas (`--chart-1`).
+- **Burnt Rust** (`burnt-rust` en modo claro / `burnt-rust-dark` en modo oscuro): asignado a estados destructivos, alertas críticas de saldo o stock agotado y confirmaciones de riesgo (`--destructive`).
 
-Located at [`SectionCards.tsx`](file:///c:/Users/dualipin/Projects/ticketflow/apps/web/src/components/layout/SectionCards.tsx), this component sets the visual standard for data overview:
+### Neutral
+- **Alabaster Canvas & Obsidian Canvas** (`alabaster-canvas` / `obsidian-canvas`): lienzo principal de trabajo de máximo contraste para contenido y tablas.
+- **Alabaster Card & Obsidian Card** (`alabaster-card` / `obsidian-card`): superficie elevada sutil para tarjetas de resumen, paneles de arqueo y contenedores agrupados, acompañada por sus variantes de barra lateral (`obsidian-sidebar`).
+- **Alabaster Popover & Obsidian Popover** (`alabaster-popover` / `obsidian-popover`): superficies translúcidas con canal alfa diseñadas para trabajar junto al desenfoque de fondo en cabeceras fijas, diálogos, drawers, popovers y selectores.
+- **Graphite Ink & Chalk Primary** (`graphite-ink` / `chalk-primary`): color de acción primaria para botones principales, elementos seleccionados y estados activos de alto contraste.
+- **Obsidian Text, Carbon Title & Chalk Text** (`obsidian-text`, `carbon-title` / `chalk-text`, `frost-title`): tinta principal para encabezados, datos tabulares y cuerpo de texto.
+- **Pewter Muted & Ash Muted** (`pewter-muted` / `ash-muted`): metadatos, descripciones secundarias y enlaces de navegación en reposo, con transición suave hacia la tinta principal al hacer hover.
+- **Mist Surface & Frost Surface Dark** (`mist-surface` / `frost-surface-dark`): fondos secundarios, estados activos del menú lateral y controles atenuados.
+- **Hairline Borders** (`hairline-light`, `input-hairline-light` / `hairline-dark`): líneas divisorias ultra tenues de 1px para delimitar tarjetas, inputs y barras sin peso visual.
 
-- **Grid Hierarchy:**
-  ```css
-  *:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card dark:*:data-[slot=card]:bg-card grid grid-cols-1 gap-4 *:data-[slot=card]:bg-gradient-to-t *:data-[slot=card]:shadow-xs @xl/main:grid-cols-2 @5xl/main:grid-cols-4
-  ```
-- **Container Queries:** Each card is marked `@container/card`, allowing typography to scale smoothly (`tabular-nums text-2xl @[250px]/card:text-3xl`).
-- **Core Metrics:**
-  1. **Taller Activo:** Total repair orders in diagnosis or service.
-  2. **Listos para Entrega:** Completed repairs awaiting customer pickup and settlement.
-  3. **Ventas del Turno:** Live total sales processed in the current shift.
-  4. **Efectivo en Caja:** Real-time theoretical cash balance in the register.
+### Named Rules
+**The Monochrome Quiet Rule.** El acento naranja (`signal-ember`) y el tono destructivo (`burnt-rust`) ocupan menos del 5% de cualquier pantalla; todo estado neutro, informativo o exitoso se expresa mediante contraste tipográfico y capas grises.
 
----
+**The Standard Token Rule.** Ningún componente puede usar colores fijos de Tailwind (`emerald-*`, `amber-*`, `sky-*`, `gray-*`) ni valores hexadecimales literales fuera de la hoja de estilos raíz; toda superficie y texto debe consumir variables semánticas estándar de shadcn/ui.
 
-## 3. Theming & Color Discipline
+## Typography
 
-TicketFlow utilizes a dual-mode OKLCH neutral color foundation:
+**Display & Heading Font:** `"Inter Variable"`, `"Inter"`, con respaldo del sistema (`-apple-system`, `BlinkMacSystemFont`, `"Segoe UI"`, `sans-serif`).
+**Body Font:** `"Inter Variable"`, `"Inter"`, con el mismo respaldo nativo.
+**Mono Font:** Pila monospace nativa del sistema (`ui-monospace`, `SFMono-Regular`, `Menlo`, `Monaco`, `Consolas`, monospace).
 
-### 3.1 Dark Mode (Default)
-- **Canvas (`--background`):** Deep near-black `oklch(0.145 0 0)`.
-- **Surfaces (`--card`, `--popover`, `--sidebar`):** Elevated dark gray `oklch(0.205 0 0)`.
-- **Borders (`--border`, `--input`):** 1px subtle hairline `oklch(1 0 0 / 10%)`.
-- **Typography (`--foreground`):** High-contrast white `oklch(0.985 0 0)`.
+**Character:** Editorial, sobrio y mecánico. La ausencia de fuentes decorativas o pesos agresivos (`font-bold` / `font-black`) mantiene una lectura serena, mientras que el tracking negativo sutil compacta títulos y cifras sin sacrificar aire visual.
 
-### 3.2 Light Mode
-- **Canvas (`--background`):** Clean white `oklch(1 0 0)`.
-- **Surfaces (`--card`, `--popover`):** Crisp white `oklch(1 0 0)` with light sidebar `oklch(0.985 0 0)`.
-- **Borders (`--border`, `--input`):** Defined neutral `oklch(0.922 0 0)`.
-- **Typography (`--foreground`):** Deep neutral `oklch(0.145 0 0)`.
+### Hierarchy
+- **Headline** (`500`, `20px` / `1.25rem`, `line-height: 1.25`, `letter-spacing: -0.026em`): títulos principales de vista (`Taller`, `Inventario`, `Corte de Caja`, `Historial`).
+- **Title** (`500`, `16px` / `1rem`, `line-height: 1.35`, `letter-spacing: -0.026em`): títulos de tarjetas, diálogos, drawers y cabecera contextual.
+- **Body** (`400`, `14px` / `0.875rem`, `line-height: 1.5`, `letter-spacing: -0.012em`): texto base, descripciones (limitadas a un ancho cómodo de lectura `672px` / `max-w-2xl`) y celdas de tabla.
+- **Label** (`500`, `12px` / `0.75rem`, `line-height: 1.4`, `letter-spacing: -0.012em`): etiquetas de formulario, badges, metadatos y botones compactos.
+- **Mono** (`500`, `13px` / `0.8125rem`, `line-height: 1.4`, `tabular-nums`): folios de servicio (`#TK-1001`), SKUs, códigos de barras, atajos de teclado y montos monetarios (`<NumberFlow />`).
 
-### 3.3 Semantic Accents
-Saturated chromatic colors are strictly reserved for data visualization and status tags:
-- **Success (`#59d499`):** Ready tickets, positive cash balance, cash sales.
-- **Warning (`#ffc533`):** Unopened shifts, diagnostic pending, partial deposits.
-- **Danger (`#ff6161`):** Cancelled tickets, cash discrepancies, destructive actions.
-- **Info (`#57c1ff`):** Card / transfer transactions, customer metadata.
+### Named Rules
+**The Medium-Weight Authority Rule.** Los encabezados (`h1`, `h2`, `h3`) y títulos de tarjetas o modales utilizan peso medio (`500`) con tracking cerrado (`-0.026em`); se prohíbe el uso de `font-bold`, `font-extrabold` o `font-black` en la interfaz de trabajo.
 
----
+**The Tabular Precision Rule.** Toda cifra monetaria, contador de inventario, folio o diferencia de arqueo debe renderizarse con alineación tabular (`tabular-nums`) y tipografía monospace para evitar saltos horizontales al actualizarse.
 
-## 4. Components & Interactive States
+## Layout
 
-### Buttons ([`button.tsx`](file:///c:/Users/dualipin/Projects/ticketflow/apps/web/src/components/ui/button.tsx))
-- Built on `@base-ui/react/button` with `class-variance-authority`.
-- Standard sizes: `h-9` (default), `h-8` (sm), `h-8 sm:h-7` (xs), `h-10` (lg).
-- Variants: `default` (high-contrast pill), `outline` (border-border), `ghost`, `secondary`, `destructive`.
-- Focus ring: `focus-visible:ring-2 focus-visible:ring-ring/30`.
+TicketFlow utiliza la arquitectura de barra lateral colapsable inset (`SidebarProvider` + `AppSidebar` + `SidebarInset`), adaptada a pantallas de escritorio y tabletas/móviles:
 
-### Cards ([`card.tsx`](file:///c:/Users/dualipin/Projects/ticketflow/apps/web/src/components/ui/card.tsx))
-- Structure: `Card` -> `CardHeader` -> `CardTitle` + `CardAction` + `CardDescription` -> `CardContent` -> `CardFooter`.
-- Radius: `rounded-xl` with `ring-1 ring-border/50` or `border border-border`.
+- **Barra lateral (`AppSidebar`):** `16.5rem` (`264px`) expandida y `3.25rem` (`52px`) colapsada en modo icono (`Ctrl+B` / `Cmd+B`), transformándose automáticamente en un drawer táctil debajo de `768px`.
+- **Cabecera (`SiteHeader`):** altura fija de `3.5rem` (`56px`), adherida en la parte superior (`sticky top-0`), con disparador de barra lateral, título contextual de ruta, indicador de turno activo, selector de tema (`Oscuro` / `Claro` / `Sistema`) y bloqueo rápido de operador.
+- **Lienzo principal:** contenedor con queries (`@container/main`), ancho máximo de `1680px` centrado y relleno progresivo (`16px` en móvil, `24px` en tableta, `32px` en escritorio).
+- **Rejillas de dominio:**
+  - Tarjetas KPI (`SectionCards`): rejilla adaptable de `1` → `2` (`@xl/main`) → `4` (`@5xl/main`) columnas con `16px` (`gap-4`) de separación.
+  - Terminal POS (`PosTerminal`): división asimétrica de 12 columnas en escritorio (`7` columnas para catálogo y `5` columnas para carrito/cobro), con hoja inferior fija en pantallas menores a `1024px`.
+  - Bloques de texto y descripciones de vista: acotados a `672px` (`max-w-2xl`) para lectura cómoda.
+- **Ritmo espacial:** toda alineación entre elementos usa `flex` o `grid` con `gap-*` (`4px`, `8px`, `12px`, `16px`, `24px`), evitando utilidades heredadas de margen entre hermanos.
 
-### Badges ([`badge.tsx`](file:///c:/Users/dualipin/Projects/ticketflow/apps/web/src/components/ui/badge.tsx))
-- Compact pill shape (`rounded-3xl` / `rounded-full`), `h-5` or `h-5.5`, with semantic outline or soft tinted backgrounds.
+## Elevation & Depth
 
----
+El sistema prescinde de sombras proyectadas en reposo y construye la profundidad mediante dos planos bien diferenciados: contraste tonal sobre bordes hairline de 1px para elementos fijos, y cristal esmerilado translúcido para capas flotantes estilo macOS.
 
-## 5. Do's and Don'ts
+### Named Rules
+**The Zero-Shadow Glass Rule.** Cards, botones, inputs y tablas permanecen completamente planos (`shadow-none`) delimitados por `border border-border`. Las superficies flotantes y adheridas (cabecera sticky, diálogos, drawers, popovers, selectores y notificaciones) usan fondo translúcido (`bg-popover`) con desenfoque de fondo (`backdrop-blur-xl`, `24px`) y borde hairline de 1px, sin `shadow-md`, `shadow-lg` ni `shadow-2xl`.
 
-### Do
-- Use **semantic color tokens** (`bg-background`, `bg-card`, `text-foreground`, `border-border`) so components adapt automatically to both Light and Dark themes.
-- Wrap numerical figures and currency with `<NumberFlow />` for smooth, mechanical digit transitions.
-- Use **container query classes** (`@container/main`, `@container/card`) for cards and layout blocks that must adapt to sidebar expansion.
-- Import icons exclusively from `lucide-react` using `data-icon="inline-start"` or `data-icon="inline-end"` inside buttons.
-- Use `flex` / `grid` with `gap-*` for all spatial layout.
-- Maintain the responsive root `rem` scale (`17px` mobile, `18px` at `>= 768px`) without global negative body letter-spacing.
+## Shapes
 
-### Don't
-- **Never add paid third-party registries to `components.json`**. TicketFlow is 100% free and uses standard open-source shadcn/ui.
-- **Never hardcode dark-only background colors** like `#07080a` or `#0d0d0d` in component classes; use `bg-background` and `bg-card`.
-- **Never use legacy `space-y-*` or `space-x-*` utilities**; use `flex flex-col gap-*`.
-- **Never use arbitrary width/height for square icons**; use `size-*` (`size-3.5`, `size-4`, `size-5`).
-- **Never disable the sidebar collapsible behavior** on desktop; allow users to toggle it with `Ctrl+B`.
+La geometría combina esquinas limpias de herramienta técnica con radios contenidos que evitan tanto el aspecto rígido cuadrado como las cápsulas excesivamente redondeadas:
+
+- **Radio base (`--radius`):** `0.75rem` (`12px`).
+- **Controles interactivos (`rounded-lg`, `8px`):** botones, inputs, textareas, triggers de select, ítems de menú lateral y pestañas activas.
+- **Contenedores y superficies flotantes (`rounded-xl`, `12px`):** tarjetas, alertas, diálogos, popovers y menús desplegables.
+- **Etiquetas y badges (`rounded-md`, `6px`):** badges de estado, métodos de pago y chips técnicos (con excepción de `TicketStatusBadge` en cápsula compacta).
+- **Círculos (`9999px`):** reservados estrictamente para avatares de operador y puntos indicadores de estado.
+- **Iconografía:** iconos exclusivamente de `lucide-react` con trazo fino uniforme (`strokeWidth={1.75}`), tamaño contenido (`14px`–`16px`) y alineación explícita (`data-icon="inline-start"` / `"inline-end"`).
+
+## Components
+
+Los componentes responden con transiciones rápidas de `150ms` y curva exponencial suave (`cubic-bezier(0.16, 1, 0.3, 1)`), desactivando animaciones automáticamente cuando el sistema solicita movimiento reducido (`motion-safe:` / `motion-reduce:`).
+
+### Buttons
+- **Shape:** rectángulo ligeramente redondeado (`8px` / `rounded-lg`), sin sombra (`shadow-none`).
+- **Primary:** fondo de alto contraste (`graphite-ink` en claro, `chalk-primary` en oscuro), texto invertido, altura estándar `36px` (`32px` compacto, `40px` grande).
+- **Hover / Focus:** atenuación sutil al `90%` de opacidad en `150ms`; foco accesible mediante borde y anillo `signal-ember` (`2px`).
+- **Outline / Secondary / Ghost / Destructive:** `outline` sobre fondo limpio con borde hairline; `secondary` en gris suave; `ghost` transparente con transición de texto apagado a principal; `destructive` tintado suavemente con `burnt-rust`.
+
+### Badges & Chips
+- **Style:** formato compacto (`20px` de alto, radio de `6px`), tipografía `12px` peso medio sin sombras.
+- **State:** `secondary` y `outline` para conteos, métodos de pago y etapas activas; `primary` invertido para órdenes `LISTO`; `destructive` para alertas de stock agotado, caja cerrada o tickets cancelados.
+
+### Cards / Containers
+- **Corner Style:** `12px` (`rounded-xl`).
+- **Background:** superficie tonal `card` (`alabaster-card` / `obsidian-card`).
+- **Shadow Strategy:** plano sin sombra (`shadow-none`).
+- **Border:** borde hairline continuo de 1px (`border-border`).
+- **Internal Padding:** `24px` por defecto (`16px` en variante compacta `size="sm"`).
+
+### Inputs / Fields
+- **Style:** altura `36px`, radio `8px`, fondo `background`, borde de 1px con transparencia sutil (`--input`).
+- **Focus:** transición de borde a `signal-ember` con anillo suave de `2px`.
+- **Error / Disabled:** borde y anillo `burnt-rust` con `aria-invalid="true"`; opacidad al `50%` en estado deshabilitado.
+
+### Floating Surfaces
+- **Dialogs, Sheets, Popovers, Select & Toasts:** comparten material translúcido macOS (`bg-popover` + desenfoque `backdrop-blur-xl` + borde `1px`), con entrada y salida en `150ms` respetando `motion-safe:`. El backdrop de modales y drawers atenúa el fondo sin oscurecer agresivamente (`bg-foreground/20` en claro, `bg-background/70` en oscuro + `backdrop-blur-xs`).
+
+### Navigation
+- **AppSidebar:** enlaces de texto en tinta secundaria que transicionan a tinta principal en `150ms` al pasar el cursor; estado activo sobre fondo `sidebar-accent` con peso `500`. Marca en cabecera sin efectos metálicos, sobre contenedor cuadrado de `28px` con borde hairline.
+- **SiteHeader:** barra adherida translúcida con título `16px` peso `500`, indicador de turno con punto `signal-ember` y monto animado vía `<NumberFlow />`.
+
+### KPI Metric Cards (`SectionCards`)
+- Cuatro tarjetas planas en rejilla adaptable (`Taller Activo`, `Listos para Entrega`, `Ventas del Turno`, `Efectivo en Caja`) sin gradientes ni sombras, con cifras `24px` peso `500` en `<NumberFlow />` y badges monocromáticos de estado.
+
+### LockScreen
+- Superficie modal centrada translúcida sobre fondo desenfocado, tarjetas de selección de operador monocromáticas, teclado numérico táctil de alto contraste y soporte de cambio rápido de turno sin pérdida de contexto.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** usar exclusivamente tokens semánticos estándar de shadcn/ui (`bg-background`, `bg-card`, `bg-popover`, `text-foreground`, `text-muted-foreground`, `border-border`) para garantizar paridad total entre modo claro y modo oscuro.
+- **Do** aplicar `font-medium` (`500`) y `tracking-[-0.026em]` en encabezados (`h1`, `h2`, `h3`) y títulos de diálogo/tarjeta, manteniendo `letter-spacing: -0.012em` en el texto base.
+- **Do** mantener todas las tarjetas, botones e inputs sin sombra (`shadow-none`) y aplicar `bg-popover backdrop-blur-xl border border-border` en superficies flotantes y cabeceras adheridas.
+- **Do** importar iconos únicamente de `lucide-react` con trazo fino (`strokeWidth={1.75}`) y tamaño contenido (`size-3.5` o `size-4`).
+- **Do** respetar `motion-safe:` y `motion-reduce:` en toda transición o animación, manteniéndolas en `150ms` con curva `ease-[cubic-bezier(0.16,1,0.3,1)]`.
+- **Do** envolver cifras monetarias y contadores dinámicos en `<NumberFlow />` con `tabular-nums` y acotar bloques de descripción a `max-w-2xl`.
+
+### Don't:
+- **Don't** crear tokens CSS custom fuera del esquema estándar de shadcn/ui (como `--base-*`, `--brand-*` o `--font-heading`) ni clases utilitarias propietarias.
+- **Don't** usar colores Tailwind fijos (`emerald-*`, `amber-*`, `sky-*`, `purple-*`, `gray-*`, `bg-white`, `bg-black`) ni valores hexadecimales hardcodeados en componentes JSX (salvo estilos aislados de impresión térmica en `#printable-receipt`).
+- **Don't** añadir sombras pesadas (`shadow-sm`, `shadow-md`, `shadow-lg`, `shadow-2xl`) ni efectos decorativos externos (`MetalFx`, `BorderBeam`, `ThinkingOrb`).
+- **Don't** usar `font-bold`, `font-extrabold` o `font-black` en la interfaz operativa, ni forzar la clase `dark` dentro de portales como `SelectContent`.
+- **Don't** usar utilidades `space-y-*` o `space-x-*`; maquetar siempre con `flex` o `grid` y `gap-*`.

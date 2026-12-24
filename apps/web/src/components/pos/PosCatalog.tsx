@@ -1,6 +1,11 @@
-import React, { memo } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import type { Categoria, ProductoWithDetails } from '../../api/types.ts';
-import { getProductCatalogSummary } from './pos-engine.ts';
+import {
+  getNextCarouselIndex,
+  getProductCarouselSlides,
+  getProductCatalogSummary,
+  shouldActivateCarouselHover,
+} from './pos-engine.ts';
 import { Card, CardContent } from '../ui/card.tsx';
 import { Button } from '../ui/button.tsx';
 import { Badge } from '../ui/badge.tsx';
@@ -20,6 +25,7 @@ import {
 } from '../ui/empty.tsx';
 import {
   Barcode,
+  Images,
   Store,
   Wrench,
   Plus,
@@ -28,6 +34,19 @@ import {
   PackageX,
   X,
 } from 'lucide-react';
+
+function readHoverCapabilities(): {
+  canHover: boolean;
+  prefersReducedMotion: boolean;
+} {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return { canHover: false, prefersReducedMotion: false };
+  }
+  return {
+    canHover: window.matchMedia('(hover: hover) and (pointer: fine)').matches,
+    prefersReducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  };
+}
 
 interface CatalogProductCardProps {
   producto: ProductoWithDetails;
@@ -50,6 +69,46 @@ export const CatalogProductCard = memo(function CatalogProductCard({
 
   const isMulti = variacionesCount > 1;
   const singleVar = variacionesCount === 1 ? producto.variaciones[0] : null;
+  const slides = getProductCarouselSlides(producto);
+  const [isHovering, setIsHovering] = useState(false);
+  const [slideIndex, setSlideIndex] = useState(0);
+
+  useEffect(() => {
+    if (!isHovering || slides.length <= 1 || agotado) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setSlideIndex((prev) => getNextCarouselIndex(prev, slides.length));
+    }, 1200);
+
+    return () => window.clearInterval(timer);
+  }, [isHovering, slides.length, agotado]);
+
+  const handlePointerEnter = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (agotado) return;
+    const { canHover, prefersReducedMotion } = readHoverCapabilities();
+    if (
+      shouldActivateCarouselHover({
+        slideCount: slides.length,
+        pointerType: e.pointerType,
+        canHover,
+        prefersReducedMotion,
+      })
+    ) {
+      setIsHovering(true);
+    }
+  };
+
+  const handlePointerLeave = () => {
+    setIsHovering(false);
+    setSlideIndex(0);
+  };
+
+  const safeSlideIndex =
+    slides.length > 0 ? slideIndex % slides.length : 0;
+  const activeSlide = slides[safeSlideIndex] ?? null;
+
   const priceLabel =
     minPrice === maxPrice
       ? `$${minPrice.toFixed(2)}`
@@ -59,17 +118,38 @@ export const CatalogProductCard = memo(function CatalogProductCard({
     <button
       type="button"
       onClick={() => onSelectProducto(producto)}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+      onPointerCancel={handlePointerLeave}
       disabled={agotado}
-      className={`p-3 rounded-xl border text-left flex flex-col justify-between gap-2.5 transition-colors group relative ${
+      className={`p-3 rounded-xl border text-left flex flex-col justify-between gap-2.5 motion-safe:transition-colors motion-safe:duration-150 group relative ${
         agotado
           ? 'opacity-50 cursor-not-allowed bg-muted/30 border-border'
-          : 'bg-card hover:border-foreground/30 active:scale-[0.98] cursor-pointer border-border'
+          : 'bg-card [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/30 active:scale-[0.98] cursor-pointer border-border'
       }`}
     >
       <div className="flex flex-col gap-2 w-full">
-        {/* Portada de Producto o Placeholder limpio */}
+        {/* Portada de Producto, Carrusel en Hover o Placeholder limpio */}
         <div className="relative aspect-video w-full rounded-lg border border-border bg-muted overflow-hidden flex items-center justify-center text-muted-foreground">
-          {portadaUrl ? (
+          {slides.length > 1 ? (
+            slides.map((slide, idx) => (
+              <img
+                key={`${slide.url}-${idx}`}
+                src={slide.url}
+                alt={
+                  slide.variacionNombre
+                    ? `${producto.nombre} - ${slide.variacionNombre}`
+                    : producto.nombre
+                }
+                loading="lazy"
+                className={`absolute inset-0 size-full object-cover motion-safe:transition-opacity motion-safe:duration-150 ${
+                  idx === safeSlideIndex
+                    ? 'opacity-100'
+                    : 'opacity-0 pointer-events-none'
+                }`}
+              />
+            ))
+          ) : portadaUrl ? (
             <img
               src={portadaUrl}
               alt={producto.nombre}
@@ -82,13 +162,44 @@ export const CatalogProductCard = memo(function CatalogProductCard({
             <Package strokeWidth={1.5} className="size-6" />
           )}
 
-          {isMulti && (
+          {isHovering && isMulti && activeSlide?.variacionNombre && (
+            <span className="absolute top-1.5 left-1.5 max-w-[70%] truncate rounded-md bg-popover/90 backdrop-blur-sm border border-border px-1.5 py-0.5 text-xs font-medium text-foreground pointer-events-none">
+              {activeSlide.variacionNombre}
+            </span>
+          )}
+
+          {(isMulti || slides.length > 1) && (
             <Badge
               variant="secondary"
-              className="absolute bottom-1.5 right-1.5 text-xs px-1.5 py-0 h-5 bg-popover/90 text-foreground border border-border"
+              className="absolute top-1.5 right-1.5 text-xs px-1.5 py-0 h-5 gap-1 bg-popover/90 backdrop-blur-sm text-foreground border border-border pointer-events-none"
             >
-              {variacionesCount} opc.
+              {isMulti ? (
+                <span>{variacionesCount} opc.</span>
+              ) : (
+                <>
+                  <Images strokeWidth={1.75} className="size-3" />
+                  <span>{slides.length}</span>
+                </>
+              )}
             </Badge>
+          )}
+
+          {slides.length > 1 && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-2 bottom-1.5 flex items-center gap-1 rounded-full bg-popover/90 backdrop-blur-sm border border-border px-1.5 py-1 pointer-events-none"
+            >
+              {slides.map((slide, idx) => (
+                <span
+                  key={`${slide.url}-dot-${idx}`}
+                  className={`h-1 flex-1 rounded-full motion-safe:transition-colors motion-safe:duration-150 ${
+                    idx === safeSlideIndex
+                      ? 'bg-foreground'
+                      : 'bg-muted-foreground/35'
+                  }`}
+                />
+              ))}
+            </div>
           )}
         </div>
 
@@ -134,7 +245,7 @@ export const CatalogProductCard = memo(function CatalogProductCard({
         <span className="text-sm font-medium font-mono tabular-nums text-foreground truncate">
           {priceLabel}
         </span>
-        <div className="size-7 rounded-lg bg-muted text-foreground flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors shrink-0">
+        <div className="size-7 rounded-lg bg-muted text-foreground flex items-center justify-center [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-primary [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary-foreground motion-safe:transition-colors motion-safe:duration-150 shrink-0">
           {isMulti ? (
             <Layers strokeWidth={1.75} className="size-3.5" />
           ) : (

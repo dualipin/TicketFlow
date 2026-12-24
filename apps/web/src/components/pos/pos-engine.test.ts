@@ -18,6 +18,9 @@ import {
   filterCatalogProducts,
   getProductCatalogSummary,
   findExactSkuVariacion,
+  getProductCarouselSlides,
+  shouldActivateCarouselHover,
+  getNextCarouselIndex,
 } from './pos-engine.ts';
 
 const mockPhysicalVariacion: VariacionWithProducto = {
@@ -641,6 +644,224 @@ describe('POS Engine - Financial & Cart Domain Rules', () => {
         expect(findExactSkuVariacion(mockCatalog, 'CBL-OLD')).toBeNull();
         expect(findExactSkuVariacion(mockCatalog, 'FND-IP15')).toBeNull();
         expect(findExactSkuVariacion(mockCatalog, '   ')).toBeNull();
+      });
+    });
+
+    describe('Carousel Slides & Hover Gating', () => {
+      it('returns all photos ordered by orden ASC, id ASC with variacionNombre=null for a simple product (1 variacion)', () => {
+        const simpleMultiPhoto: ProductoWithDetails = {
+          id: 10,
+          categoriaId: 10,
+          nombre: 'Mica Cristal Templado',
+          descripcion: null,
+          esServicio: 0,
+          activo: 1,
+          variaciones: [
+            {
+              id: 501,
+              productoId: 10,
+              codigo: 'MICA-15',
+              nombre: 'Estándar',
+              precioBase: 150,
+              stock: 10,
+              imagenes: [
+                {
+                  id: 30,
+                  variacionId: 501,
+                  url: '/uploads/productos/mica-3.webp',
+                  nombreOriginal: '3.webp',
+                  mimeType: 'image/webp',
+                  tamanoBytes: 500,
+                  orden: 1,
+                },
+                {
+                  id: 20,
+                  variacionId: 501,
+                  url: '/uploads/productos/mica-2.webp',
+                  nombreOriginal: '2.webp',
+                  mimeType: 'image/webp',
+                  tamanoBytes: 500,
+                  orden: 1,
+                },
+                {
+                  id: 10,
+                  variacionId: 501,
+                  url: '/uploads/productos/mica-1.webp',
+                  nombreOriginal: '1.webp',
+                  mimeType: 'image/webp',
+                  tamanoBytes: 500,
+                  orden: 0,
+                },
+              ],
+            },
+          ],
+        };
+
+        const slides = getProductCarouselSlides(simpleMultiPhoto);
+        expect(slides).toEqual([
+          { url: '/uploads/productos/mica-1.webp', variacionNombre: null },
+          { url: '/uploads/productos/mica-2.webp', variacionNombre: null },
+          { url: '/uploads/productos/mica-3.webp', variacionNombre: null },
+        ]);
+      });
+
+      it('returns one portada slide per variacion that has photos with variacionNombre for products with >= 2 variaciones', () => {
+        const multiVarProduct: ProductoWithDetails = {
+          id: 11,
+          categoriaId: 10,
+          nombre: 'Funda MagSafe',
+          descripcion: null,
+          esServicio: 0,
+          activo: 1,
+          variaciones: [
+            {
+              id: 601,
+              productoId: 11,
+              codigo: 'FND-MAG-NEG',
+              nombre: 'Negro',
+              precioBase: 300,
+              stock: 5,
+              imagenes: [
+                {
+                  id: 2,
+                  variacionId: 601,
+                  url: '/uploads/productos/negro-2.webp',
+                  nombreOriginal: 'n2.webp',
+                  mimeType: 'image/webp',
+                  tamanoBytes: 500,
+                  orden: 1,
+                },
+                {
+                  id: 1,
+                  variacionId: 601,
+                  url: '/uploads/productos/negro-portada.webp',
+                  nombreOriginal: 'n1.webp',
+                  mimeType: 'image/webp',
+                  tamanoBytes: 500,
+                  orden: 0,
+                },
+              ],
+            },
+            {
+              id: 602,
+              productoId: 11,
+              codigo: 'FND-MAG-SIN',
+              nombre: 'Sin Foto',
+              precioBase: 300,
+              stock: 2,
+              imagenes: [],
+            },
+            {
+              id: 603,
+              productoId: 11,
+              codigo: 'FND-MAG-ROJ',
+              nombre: 'Rojo',
+              precioBase: 320,
+              stock: 3,
+              imagenes: [
+                {
+                  id: 3,
+                  variacionId: 603,
+                  url: '/uploads/productos/rojo-portada.webp',
+                  nombreOriginal: 'r1.webp',
+                  mimeType: 'image/webp',
+                  tamanoBytes: 500,
+                  orden: 0,
+                },
+              ],
+            },
+          ],
+        };
+
+        const slides = getProductCarouselSlides(multiVarProduct);
+        expect(slides).toEqual([
+          { url: '/uploads/productos/negro-portada.webp', variacionNombre: 'Negro' },
+          { url: '/uploads/productos/rojo-portada.webp', variacionNombre: 'Rojo' },
+        ]);
+      });
+
+      it('returns empty array for legacy or service products with 0 photos', () => {
+        expect(getProductCarouselSlides(mockCatalog[1])).toEqual([]);
+        const noVariaciones: ProductoWithDetails = {
+          ...mockCatalog[1],
+          variaciones: [],
+        };
+        expect(getProductCarouselSlides(noVariaciones)).toEqual([]);
+      });
+
+      it('gates carousel hover strictly to mouse pointers with hover support, >1 slide, and no reduced motion', () => {
+        expect(
+          shouldActivateCarouselHover({
+            slideCount: 3,
+            pointerType: 'mouse',
+            canHover: true,
+            prefersReducedMotion: false,
+          })
+        ).toBe(true);
+
+        // Touch / pen pointers must not activate hover carousel (iOS sticky hover protection)
+        expect(
+          shouldActivateCarouselHover({
+            slideCount: 3,
+            pointerType: 'touch',
+            canHover: true,
+            prefersReducedMotion: false,
+          })
+        ).toBe(false);
+        expect(
+          shouldActivateCarouselHover({
+            slideCount: 3,
+            pointerType: 'pen',
+            canHover: true,
+            prefersReducedMotion: false,
+          })
+        ).toBe(false);
+
+        // Non-hoverable devices
+        expect(
+          shouldActivateCarouselHover({
+            slideCount: 3,
+            pointerType: 'mouse',
+            canHover: false,
+            prefersReducedMotion: false,
+          })
+        ).toBe(false);
+
+        // prefers-reduced-motion: reduce
+        expect(
+          shouldActivateCarouselHover({
+            slideCount: 3,
+            pointerType: 'mouse',
+            canHover: true,
+            prefersReducedMotion: true,
+          })
+        ).toBe(false);
+
+        // Single or zero slides
+        expect(
+          shouldActivateCarouselHover({
+            slideCount: 1,
+            pointerType: 'mouse',
+            canHover: true,
+            prefersReducedMotion: false,
+          })
+        ).toBe(false);
+        expect(
+          shouldActivateCarouselHover({
+            slideCount: 0,
+            pointerType: 'mouse',
+            canHover: true,
+            prefersReducedMotion: false,
+          })
+        ).toBe(false);
+      });
+
+      it('wraps carousel index cyclically and returns 0 when slideCount <= 1', () => {
+        expect(getNextCarouselIndex(0, 3)).toBe(1);
+        expect(getNextCarouselIndex(1, 3)).toBe(2);
+        expect(getNextCarouselIndex(2, 3)).toBe(0);
+        expect(getNextCarouselIndex(0, 1)).toBe(0);
+        expect(getNextCarouselIndex(2, 0)).toBe(0);
       });
     });
   });

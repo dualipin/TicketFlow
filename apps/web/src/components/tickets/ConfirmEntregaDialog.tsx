@@ -61,7 +61,6 @@ export const ConfirmEntregaDialog: React.FC<ConfirmEntregaDialogProps> = ({
       await registerPago.mutateAsync({
         ticketId,
         monto: saldoPendiente,
-        usuarioId: currentUser?.id ?? 3,
         metodoPago,
         notas: `Liquidación total al entregar equipo (${metodoPago})`,
       });

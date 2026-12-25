@@ -9,10 +9,6 @@ export const corteIdParamSchema = z.object({
 });
 
 export const abrirCorteSchema = z.object({
-  usuarioId: z.coerce
-    .number({ error: "usuarioId es obligatorio para abrir caja" })
-    .int("usuarioId es obligatorio para abrir caja")
-    .positive("usuarioId es obligatorio para abrir caja"),
   montoInicial: z.coerce.number().min(0).optional().default(0),
   notas: z.string().trim().optional().nullable(),
 });

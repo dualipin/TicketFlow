@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { CorteCaja } from '../../api/types.ts';
 import { useAbrirCorte } from '../../queries/corte-caja/mutations.ts';
-import { useAuth } from '../../lib/auth-context.tsx';
 import {
   Dialog,
   DialogContent,
@@ -33,7 +32,6 @@ export const AbrirCajaModal: React.FC<AbrirCajaModalProps> = ({
   onSuccess,
   ultimoCorteCerrado,
 }) => {
-  const { currentUser } = useAuth();
   const abrirCorte = useAbrirCorte();
 
   const [montoInicial, setMontoInicial] = useState('');
@@ -58,11 +56,8 @@ export const AbrirCajaModal: React.FC<AbrirCajaModalProps> = ({
       return;
     }
 
-    const usuarioId = currentUser?.id ?? 1;
-
     abrirCorte.mutate(
       {
-        usuarioId,
         montoInicial: monto,
         notas: notas.trim() || undefined,
       },

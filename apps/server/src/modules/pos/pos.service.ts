@@ -12,8 +12,8 @@ import type { CreateVentaParsed, SearchVentasQuery } from "@ticketflow/shared";
 import { BadRequestError, NotFoundError } from "../../lib/errors.ts";
 
 export const posService = {
-  async createVenta(input: CreateVentaParsed) {
-    const { usuarioId, items, metodoPago } = input;
+  async createVenta(input: CreateVentaParsed, usuarioId: number) {
+    const { items, metodoPago } = input;
 
     const [usuario] = await db
       .select({ id: Usuario.id })
@@ -155,7 +155,7 @@ export const posService = {
       with: {
         detalles: true,
         cliente: true,
-        usuario: true,
+        usuario: { columns: { pin: false } },
       },
     });
 
@@ -170,7 +170,7 @@ export const posService = {
       with: {
         detalles: true,
         cliente: true,
-        usuario: true,
+        usuario: { columns: { pin: false } },
       },
     });
 
@@ -203,7 +203,7 @@ export const posService = {
           },
         },
         cliente: true,
-        usuario: true,
+        usuario: { columns: { pin: false } },
       },
     });
 

@@ -20,7 +20,6 @@ import {
   SheetTitle,
 } from '../ui/sheet.tsx';
 import { Field } from '../ui/field.tsx';
-import { useAuth } from '../../lib/auth-context.tsx';
 import { QueryLoadingState } from '../query-states/QueryLoadingState.tsx';
 import { QueryErrorState } from '../query-states/QueryErrorState.tsx';
 import { Send } from 'lucide-react';
@@ -34,7 +33,6 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
   ticketId,
   onClose,
 }) => {
-  const { currentUser } = useAuth();
   const ticketQuery = useTicket(ticketId);
 
   const addNotaMutation = useAddBitacoraNota();
@@ -52,7 +50,6 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
 
     addNotaMutation.mutate({
       ticketId,
-      usuarioId: currentUser?.id ?? 2,
       nota: newNotaText.trim(),
     });
 
@@ -68,7 +65,6 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
       {
         id: ticketId,
         costoTotal: newCost,
-        usuarioId: currentUser?.id ?? 2,
       },
       {
         onSuccess: () => {

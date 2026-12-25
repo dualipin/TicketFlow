@@ -4,7 +4,6 @@ import {
   useDeleteTicketAdjunto,
 } from '../../queries/tickets/mutations.ts';
 import { useClientes } from '../../queries/clientes/queries.ts';
-import { useAuth } from '../../lib/auth-context.tsx';
 import { TicketMediaCapture } from './TicketMediaCapture.tsx';
 import { Button } from '../ui/button.tsx';
 import { Input } from '../ui/input.tsx';
@@ -44,7 +43,6 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
   onClose,
   onCreated,
 }) => {
-  const { currentUser } = useAuth();
   const createTicket = useCreateTicket();
   const deleteAdjunto = useDeleteTicketAdjunto();
   const { data: existingClientes } = useClientes();
@@ -98,7 +96,6 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
         contrasena: contrasena.trim() || undefined,
         accesorios: accesorios.trim() || undefined,
         costoTotal: Number(costoTotal) || 0,
-        usuarioId: currentUser?.id ?? 2,
         adjuntoIds: adjuntos.map((a) => a.id),
       },
       {

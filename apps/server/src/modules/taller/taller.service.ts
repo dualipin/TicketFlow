@@ -43,7 +43,7 @@ export const tallerService = {
     const tickets = await db.query.Ticket.findMany({
       with: {
         cliente: true,
-        tecnico: true,
+        tecnico: { columns: { pin: false } },
         adjuntos: true,
         bitacora: true,
         historialPagos: true,
@@ -89,7 +89,7 @@ export const tallerService = {
       where: { id },
       with: {
         cliente: true,
-        tecnico: true,
+        tecnico: { columns: { pin: false } },
         adjuntos: true,
         bitacora: true,
         historialPagos: true,
@@ -103,7 +103,7 @@ export const tallerService = {
     return ticket;
   },
 
-  async createTicket(input: CreateTicketParsed) {
+  async createTicket(input: CreateTicketParsed, usuarioId: number) {
     let clienteId = input.clienteId ?? null;
     if (!clienteId) {
       if (!input.nombreCliente || !input.telefonoCliente) {
@@ -154,7 +154,7 @@ export const tallerService = {
       })
       .returning();
 
-    if (anticipo > 0 && input.usuarioId) {
+    if (anticipo > 0) {
       const [activeCorte] = await db
         .select({ id: CorteCaja.id })
         .from(CorteCaja)
@@ -163,7 +163,7 @@ export const tallerService = {
 
       await db.insert(HistorialPago).values({
         ticketId: ticket.id,
-        usuarioId: input.usuarioId,
+        usuarioId,
         corteCajaId: activeCorte ? activeCorte.id : null,
         monto: anticipo,
         metodoPago: input.metodoPago ?? "EFECTIVO",
@@ -171,10 +171,10 @@ export const tallerService = {
       });
     }
 
-    if (input.notaInicial && input.usuarioId) {
+    if (input.notaInicial) {
       await db.insert(Bitacora).values({
         ticketId: ticket.id,
-        usuarioId: input.usuarioId,
+        usuarioId,
         nota: input.notaInicial,
         esPrivada: input.notaEsPrivada ? 1 : 0,
       });
@@ -187,7 +187,7 @@ export const tallerService = {
     return await this.getTicketById(ticket.id);
   },
 
-  async updateEstado(id: number, input: UpdateTicketEstadoBody) {
+  async updateEstado(id: number, input: UpdateTicketEstadoBody, usuarioId: number) {
     const [ticket] = await db
       .select()
       .from(Ticket)
@@ -202,18 +202,16 @@ export const tallerService = {
       .set({ estado: input.estado })
       .where(eq(Ticket.id, id));
 
-    if (input.usuarioId) {
-      const textoNota = input.nota
-        ? input.nota.trim()
-        : `Cambio de estado: ${ticket.estado} ➔ ${input.estado}`;
+    const textoNota = input.nota
+      ? input.nota.trim()
+      : `Cambio de estado: ${ticket.estado} ➔ ${input.estado}`;
 
-      await db.insert(Bitacora).values({
-        ticketId: id,
-        usuarioId: input.usuarioId,
-        nota: textoNota,
-        esPrivada: input.esPrivada ? 1 : 0,
-      });
-    }
+    await db.insert(Bitacora).values({
+      ticketId: id,
+      usuarioId,
+      nota: textoNota,
+      esPrivada: input.esPrivada ? 1 : 0,
+    });
 
     const full = await this.getTicketById(id);
 
@@ -227,7 +225,7 @@ export const tallerService = {
     };
   },
 
-  async updateCosto(id: number, input: UpdateTicketCostoBody) {
+  async updateCosto(id: number, input: UpdateTicketCostoBody, usuarioId: number) {
     const ticket = await db.query.Ticket.findFirst({
       where: { id },
       with: { historialPagos: true },
@@ -249,19 +247,17 @@ export const tallerService = {
       .where(eq(Ticket.id, id))
       .returning();
 
-    if (input.usuarioId) {
-      await db.insert(Bitacora).values({
-        ticketId: id,
-        usuarioId: input.usuarioId,
-        nota: `Actualización de costo: $${ticket.costoTotal} ➔ $${nuevoCosto}. Saldo restante: $${nuevoSaldo}`,
-        esPrivada: 0,
-      });
-    }
+    await db.insert(Bitacora).values({
+      ticketId: id,
+      usuarioId,
+      nota: `Actualización de costo: $${ticket.costoTotal} ➔ $${nuevoCosto}. Saldo restante: $${nuevoSaldo}`,
+      esPrivada: 0,
+    });
 
     return updated;
   },
 
-  async addBitacora(id: number, input: AddBitacoraBody) {
+  async addBitacora(id: number, input: AddBitacoraBody, usuarioId: number) {
     const [ticket] = await db
       .select({ id: Ticket.id })
       .from(Ticket)
@@ -275,7 +271,7 @@ export const tallerService = {
       .insert(Bitacora)
       .values({
         ticketId: id,
-        usuarioId: input.usuarioId,
+        usuarioId,
         nota: input.nota,
         esPrivada: input.esPrivada ? 1 : 0,
       })
@@ -284,7 +280,7 @@ export const tallerService = {
     return bitacora;
   },
 
-  async registerPago(id: number, input: RegisterPagoParsed) {
+  async registerPago(id: number, input: RegisterPagoParsed, usuarioId: number) {
     const [ticket] = await db
       .select()
       .from(Ticket)
@@ -306,7 +302,7 @@ export const tallerService = {
       .insert(HistorialPago)
       .values({
         ticketId: id,
-        usuarioId: input.usuarioId,
+        usuarioId,
         corteCajaId: activeCorte ? activeCorte.id : null,
         monto: input.monto,
         metodoPago,
@@ -322,7 +318,7 @@ export const tallerService = {
 
     await db.insert(Bitacora).values({
       ticketId: id,
-      usuarioId: input.usuarioId,
+      usuarioId,
       nota: `Pago registrado: $${input.monto.toFixed(2)} (${metodoPago}). Saldo restante: $${nuevoSaldo.toFixed(2)}`,
       esPrivada: 0,
     });

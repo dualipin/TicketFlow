@@ -8,7 +8,7 @@ import { resolveUploadsDir } from "@ticketflow/db";
 import { AppError } from "./lib/errors.ts";
 import { resolveAuthSecret, type AppEnv } from "./lib/session.ts";
 import { adjuntosRoutes } from "./modules/adjuntos/index.ts";
-import { createAuthRoutes } from "./modules/auth/index.ts";
+import { createAuthRoutes, createRequireAuth } from "./modules/auth/index.ts";
 import { clientesRoutes } from "./modules/clientes/index.ts";
 import { corteCajaRoutes } from "./modules/corte-caja/index.ts";
 import { inventarioRoutes } from "./modules/inventario/index.ts";
@@ -72,6 +72,7 @@ export function createServerApp(options: ServerAppOptions = {}): Hono<AppEnv> {
     options.uploadsDir ?? resolveUploadsDir(process.env.UPLOADS_DIR)
   );
   const secret = resolveAuthSecret(options.secret);
+  const requireAuthMiddleware = createRequireAuth({ secret, now: options.now });
 
   app.use("*", logger());
 
@@ -84,6 +85,15 @@ export function createServerApp(options: ServerAppOptions = {}): Hono<AppEnv> {
       allowHeaders: ["Content-Type", "Authorization"],
     })
   );
+
+  // Proteger archivos estáticos y módulos operativos con sesión autenticada
+  app.use("/uploads/*", requireAuthMiddleware);
+  app.use("/api/clientes/*", requireAuthMiddleware);
+  app.use("/api/inventario/*", requireAuthMiddleware);
+  app.use("/api/taller/*", requireAuthMiddleware);
+  app.use("/api/pos/*", requireAuthMiddleware);
+  app.use("/api/corte-caja/*", requireAuthMiddleware);
+  app.use("/api/upload/*", requireAuthMiddleware);
 
   // Servir archivos estáticos subidos localmente (fotografías, audios y videos de tickets con soporte Range)
   app.get("/uploads/*", async (c) => {

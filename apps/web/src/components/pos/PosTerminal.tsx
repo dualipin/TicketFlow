@@ -4,7 +4,6 @@ import { useCategorias, useProductos } from '../../queries/inventario/queries.ts
 import { useCorteActivo } from '../../queries/corte-caja/queries.ts';
 import { useClientes } from '../../queries/clientes/queries.ts';
 import { useCreateVenta } from '../../queries/pos/mutations.ts';
-import { useAuth } from '../../lib/auth-context.tsx';
 import type {
   CartItem,
   Cliente,
@@ -43,7 +42,6 @@ import { Alert, AlertTitle, AlertDescription } from '../ui/alert.tsx';
 import { Lock, CheckCircle2, AlertTriangle } from 'lucide-react';
 
 export const PosTerminal: React.FC = () => {
-  const { currentUser } = useAuth();
   const { data: corteActivoData } = useCorteActivo();
   const { data: categorias } = useCategorias();
   const { data: productos, isLoading: isLoadingProductos } = useProductos({ activo: 1 });
@@ -367,7 +365,6 @@ export const PosTerminal: React.FC = () => {
     setSaleErrorMessage(null);
     setSaleSuccessMessage(null);
 
-    const usuarioId = currentUser?.id ?? 1;
     const itemsSnapshot = [...cart];
     const clienteSnapshot = selectedCliente;
     const cambioSnapshot = cambio;
@@ -379,7 +376,6 @@ export const PosTerminal: React.FC = () => {
         : undefined;
 
     const payload = {
-      usuarioId,
       clienteId: clienteSnapshot ? clienteSnapshot.id : null,
       metodoPago,
       notas: notasVenta.trim() || undefined,

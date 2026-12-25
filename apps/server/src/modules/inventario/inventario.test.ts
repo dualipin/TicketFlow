@@ -2,22 +2,57 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { Producto, Venta, VentaDetalle, db } from "@ticketflow/db";
-import { registerErrorHandler } from "../../app.ts";
-import { inventarioRoutes } from "./inventario.routes.ts";
+import type { OperadorPublico } from "@ticketflow/shared";
+import { createServerApp } from "../../app.ts";
 
-const app = registerErrorHandler(new Hono());
-app.route("/api/inventario", inventarioRoutes);
+const TEST_SECRET = "test-secret-inventario-0123456789abcdef";
+
+let serverApp: ReturnType<typeof createServerApp>;
+let sessionCookie = "";
+
+function extractSessionCookie(setCookieHeader: string | null): string {
+  if (!setCookieHeader) return "";
+  const match = setCookieHeader.match(/ticketflow_session=([^;]+)/);
+  return match ? `ticketflow_session=${match[1]}` : "";
+}
+
+const app = {
+  request(input: string, init?: RequestInit) {
+    const headers = new Headers(init?.headers);
+    if (sessionCookie && !headers.has("Cookie")) {
+      headers.set("Cookie", sessionCookie);
+    }
+    return serverApp.request(input, { ...init, headers });
+  },
+};
 
 let tempUploadsDir = "";
 let prevUploadsDir: string | undefined;
 
-beforeAll(() => {
+beforeAll(async () => {
   prevUploadsDir = process.env.UPLOADS_DIR;
   tempUploadsDir = mkdtempSync(join(tmpdir(), "ticketflow-inv-test-"));
   process.env.UPLOADS_DIR = tempUploadsDir;
+
+  serverApp = createServerApp({
+    secret: TEST_SECRET,
+    uploadsDir: tempUploadsDir,
+  });
+
+  const opRes = await serverApp.request("/api/auth/operadores");
+  expect(opRes.status).toBe(200);
+  const operadores = (await opRes.json()) as OperadorPublico[];
+  const admin = operadores.find((u) => u.rol === "ADMIN")!;
+
+  const loginRes = await serverApp.request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ usuarioId: admin.id, pin: "1234" }),
+  });
+  expect(loginRes.status).toBe(200);
+  sessionCookie = extractSessionCookie(loginRes.headers.get("set-cookie"));
 });
 
 afterAll(() => {

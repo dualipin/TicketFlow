@@ -5,10 +5,11 @@ import {
   searchVentasQuerySchema,
   ventaIdParamSchema,
 } from "@ticketflow/shared";
+import type { AppEnv } from "../../lib/session.ts";
 import { throwOnValidationError } from "../../lib/validate.ts";
 import { posService } from "./pos.service.ts";
 
-export const posRoutes = new Hono();
+export const posRoutes = new Hono<AppEnv>();
 
 // POST /api/pos/ventas - Registrar una venta de mostrador
 posRoutes.post(
@@ -16,7 +17,8 @@ posRoutes.post(
   zValidator("json", createVentaSchema, throwOnValidationError),
   async (c) => {
     const body = c.req.valid("json");
-    const result = await posService.createVenta(body);
+    const usuarioId = c.get("user").id;
+    const result = await posService.createVenta(body, usuarioId);
     return c.json(result, 201);
   }
 );

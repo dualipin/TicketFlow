@@ -45,7 +45,6 @@ export function useUpdateTicketStatus() {
           method: 'PATCH',
           body: JSON.stringify({
             estado: input.estado,
-            usuarioId: input.usuarioId ?? 2, // Default technician ID if none selected
             nota: input.nota,
             esPrivada: input.esPrivada,
           }),
@@ -142,7 +141,7 @@ export function useAddBitacoraNota() {
         const optimisticNote: Bitacora = {
           id: -Date.now(), // temporary negative ID
           ticketId,
-          usuarioId: newNoteInput.usuarioId,
+          usuarioId: 0,
           nota: newNoteInput.nota,
           esPrivada: newNoteInput.esPrivada ? 1 : 0,
           createdAt: new Date().toISOString(),

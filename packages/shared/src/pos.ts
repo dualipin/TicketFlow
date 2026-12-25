@@ -28,15 +28,11 @@ export const createVentaItemSchema = z.object({
 });
 
 export const createVentaSchema = z.object({
-  usuarioId: z.coerce
-    .number({ error: "usuarioId e items (lista de productos) son obligatorios" })
-    .int()
-    .positive("usuarioId e items (lista de productos) son obligatorios"),
   items: z
     .array(createVentaItemSchema, {
-      error: "usuarioId e items (lista de productos) son obligatorios",
+      error: "items (lista de productos) es obligatorio",
     })
-    .min(1, "usuarioId e items (lista de productos) son obligatorios"),
+    .min(1, "items (lista de productos) es obligatorio"),
   clienteId: z.coerce.number().int().positive().nullable().optional(),
   metodoPago: metodoPagoVentaEnum.optional().default("EFECTIVO"),
   montoEfectivo: z.coerce.number().optional(),

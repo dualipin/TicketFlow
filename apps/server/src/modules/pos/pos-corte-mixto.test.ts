@@ -1,4 +1,5 @@
 import { describe, expect, it, beforeAll } from "bun:test";
+import { gt } from "drizzle-orm";
 import { Variacion, db } from "@ticketflow/db";
 import type { OperadorPublico } from "@ticketflow/shared";
 import { createServerApp } from "../../app.ts";
@@ -17,7 +18,11 @@ function extractSessionCookie(setCookieHeader: string | null): string {
 }
 
 beforeAll(async () => {
-  const [existingVar] = await db.select().from(Variacion).limit(1);
+  const [existingVar] = await db
+    .select()
+    .from(Variacion)
+    .where(gt(Variacion.stock, 0))
+    .limit(1);
   if (existingVar) {
     sampleVariacionId = existingVar.id;
   }

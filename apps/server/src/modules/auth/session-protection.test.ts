@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, gt } from "drizzle-orm";
 import {
   Bitacora,
   Cliente,
@@ -36,6 +36,7 @@ describe("Route Protection & Session-Derived Authorship", () => {
   let tecnicoId = 0;
   let mostradorId = 0;
   let sampleVariacionId = 1;
+  let originalVariacionStock: number | null = null;
 
   const createdVentaIds: number[] = [];
   const createdTicketIds: number[] = [];
@@ -79,9 +80,14 @@ describe("Route Protection & Session-Derived Authorship", () => {
     expect(loginMostrador.status).toBe(200);
     mostradorCookie = extractSessionCookie(loginMostrador.headers.get("set-cookie"));
 
-    const [existingVar] = await db.select().from(Variacion).limit(1);
+    const [existingVar] = await db
+      .select()
+      .from(Variacion)
+      .where(gt(Variacion.stock, 0))
+      .limit(1);
     if (existingVar) {
       sampleVariacionId = existingVar.id;
+      originalVariacionStock = existingVar.stock;
     }
   });
 
@@ -89,6 +95,12 @@ describe("Route Protection & Session-Derived Authorship", () => {
     for (const ventaId of createdVentaIds) {
       await db.delete(VentaDetalle).where(eq(VentaDetalle.ventaId, ventaId));
       await db.delete(Venta).where(eq(Venta.id, ventaId));
+    }
+    if (originalVariacionStock !== null) {
+      await db
+        .update(Variacion)
+        .set({ stock: originalVariacionStock })
+        .where(eq(Variacion.id, sampleVariacionId));
     }
     for (const ticketId of createdTicketIds) {
       await db.delete(HistorialPago).where(eq(HistorialPago.ticketId, ticketId));

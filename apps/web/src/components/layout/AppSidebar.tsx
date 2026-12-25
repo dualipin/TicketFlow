@@ -48,7 +48,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   const location = useLocation();
   const navigate = useNavigate();
   const { isMobile, setOpenMobile } = useSidebar();
-  const { currentUser, lock, setIsLocked } = useAuth();
+  const { currentUser, logout } = useAuth();
 
   React.useEffect(() => {
     if (isMobile) {
@@ -234,7 +234,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    onClick={lock}
+                    onClick={() => void logout()}
                     className="text-muted-foreground hover:text-foreground transition-colors duration-150 shrink-0"
                     title="Bloquear pantalla o cambiar operador"
                     aria-label="Bloquear pantalla o cambiar operador"
@@ -244,7 +244,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                 </div>
                 <SidebarMenuButton
                   tooltip={`${currentUser.nombre} (${currentUser.rol}) — Bloquear`}
-                  onClick={lock}
+                  onClick={() => void logout()}
                   className="hidden group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:p-0! items-center justify-center rounded-full"
                   aria-label="Bloquear pantalla o cambiar operador"
                 >
@@ -258,7 +258,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             ) : (
               <SidebarMenuButton
                 tooltip="Identificarse"
-                onClick={() => setIsLocked(true)}
+                onClick={() => void logout()}
                 className="bg-primary text-primary-foreground hover:bg-primary/90 font-medium transition-colors duration-150"
               >
                 <Lock strokeWidth={1.75} className="size-4 shrink-0" />

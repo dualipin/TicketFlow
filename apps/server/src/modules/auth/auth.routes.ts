@@ -1,65 +1,121 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
   createUsuarioSchema,
-  loginPasswordSchema,
   loginPinSchema,
   updateUsuarioSchema,
   usuarioIdParamSchema,
 } from "@ticketflow/shared";
+import {
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_SECONDS,
+  isSecureRequest,
+  resolveAuthSecret,
+  signSessionToken,
+  verifySessionToken,
+  type AppEnv,
+} from "../../lib/session.ts";
 import { throwOnValidationError } from "../../lib/validate.ts";
-import { authService } from "./auth.service.ts";
+import { createAuthService } from "./auth.service.ts";
 
-export const authRoutes = new Hono();
+export interface AuthRoutesOptions {
+  secret?: string;
+  now?: () => number;
+}
 
-// POST /api/auth/login-pin - Inicio rápido de sesión mediante selección de usuario + PIN
-authRoutes.post(
-  "/login-pin",
-  zValidator("json", loginPinSchema, throwOnValidationError),
-  async (c) => {
-    const body = c.req.valid("json");
-    const result = await authService.loginPin(body);
-    return c.json(result);
-  }
-);
+export function createAuthRoutes(options: AuthRoutesOptions = {}): Hono<AppEnv> {
+  const routes = new Hono<AppEnv>();
+  const secret = resolveAuthSecret(options.secret);
+  const now = options.now ?? Date.now;
+  const service = createAuthService({ now });
 
-// POST /api/auth/login-password - Inicio de sesión tradicional para Dueño/ADMIN o acceso remoto
-authRoutes.post(
-  "/login-password",
-  zValidator("json", loginPasswordSchema, throwOnValidationError),
-  async (c) => {
-    const body = c.req.valid("json");
-    const result = await authService.loginPassword(body);
-    return c.json(result);
-  }
-);
+  // GET /api/auth/operadores - Lista pública mínima de operadores activos para LockScreen
+  routes.get("/operadores", async (c) => {
+    const operadores = await service.listOperadores();
+    return c.json(operadores);
+  });
 
-// GET /api/auth/usuarios - Lista de usuarios para pantalla de bloqueo o administración
-authRoutes.get("/usuarios", async (c) => {
-  const usuarios = await authService.listUsuarios();
-  return c.json(usuarios);
-});
+  // POST /api/auth/login - Inicio de sesión uniforme con usuarioId + PIN de 4 dígitos
+  routes.post(
+    "/login",
+    zValidator("json", loginPinSchema, throwOnValidationError),
+    async (c) => {
+      const body = c.req.valid("json");
+      const result = await service.loginPin(body);
+      const token = signSessionToken(result.user.id, secret, now);
 
-// POST /api/auth/usuarios - Crear nuevo usuario con PIN y/o contraseña hasheados
-authRoutes.post(
-  "/usuarios",
-  zValidator("json", createUsuarioSchema, throwOnValidationError),
-  async (c) => {
-    const body = c.req.valid("json");
-    const created = await authService.createUsuario(body);
-    return c.json(created, 201);
-  }
-);
+      setCookie(c, SESSION_COOKIE_NAME, token, {
+        httpOnly: true,
+        sameSite: "Lax",
+        path: "/",
+        maxAge: SESSION_TTL_SECONDS,
+        secure: isSecureRequest(c),
+      });
 
-// PATCH /api/auth/usuarios/:id - Modificar usuario
-authRoutes.patch(
-  "/usuarios/:id",
-  zValidator("param", usuarioIdParamSchema, throwOnValidationError),
-  zValidator("json", updateUsuarioSchema, throwOnValidationError),
-  async (c) => {
-    const { id } = c.req.valid("param");
-    const body = c.req.valid("json");
-    const updated = await authService.updateUsuario(id, body);
-    return c.json(updated);
-  }
-);
+      return c.json(result);
+    }
+  );
+
+  // POST /api/auth/logout - Cierra sesión expirando la cookie
+  routes.post("/logout", (c) => {
+    deleteCookie(c, SESSION_COOKIE_NAME, {
+      httpOnly: true,
+      sameSite: "Lax",
+      path: "/",
+      secure: isSecureRequest(c),
+    });
+
+    return c.json({ message: "Sesión cerrada" });
+  });
+
+  // GET /api/auth/me - Devuelve { user: AuthUser | null } validando cookie y SQLite
+  routes.get("/me", async (c) => {
+    const token = getCookie(c, SESSION_COOKIE_NAME);
+    if (!token) {
+      return c.json({ user: null });
+    }
+
+    const payload = verifySessionToken(token, secret, now);
+    if (!payload) {
+      return c.json({ user: null });
+    }
+
+    const user = await service.findActiveAuthUserById(payload.sub);
+    return c.json({ user });
+  });
+
+  // GET /api/auth/usuarios - Lista de usuarios (en Ticket 03 se protegerá con requireAuth + requireAdmin)
+  routes.get("/usuarios", async (c) => {
+    const usuarios = await service.listUsuarios();
+    return c.json(usuarios);
+  });
+
+  // POST /api/auth/usuarios - Crear nuevo usuario con PIN hasheado
+  routes.post(
+    "/usuarios",
+    zValidator("json", createUsuarioSchema, throwOnValidationError),
+    async (c) => {
+      const body = c.req.valid("json");
+      const created = await service.createUsuario(body);
+      return c.json(created, 201);
+    }
+  );
+
+  // PATCH /api/auth/usuarios/:id - Modificar usuario
+  routes.patch(
+    "/usuarios/:id",
+    zValidator("param", usuarioIdParamSchema, throwOnValidationError),
+    zValidator("json", updateUsuarioSchema, throwOnValidationError),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const body = c.req.valid("json");
+      const updated = await service.updateUsuario(id, body);
+      return c.json(updated);
+    }
+  );
+
+  return routes;
+}
+
+export const authRoutes = createAuthRoutes();

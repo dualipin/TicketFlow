@@ -4,6 +4,7 @@ import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import {
   findWorkspaceRoot,
+  resolveDataDir,
   resolveDatabasePath,
   resolveUploadsDir,
 } from "./paths.ts";
@@ -28,6 +29,7 @@ export const db = drizzle({
 export {
   findWorkspaceRoot,
   relations,
+  resolveDataDir,
   resolveDatabasePath,
   resolveUploadsDir,
   schema,

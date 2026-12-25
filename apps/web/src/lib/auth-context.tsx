@@ -1,72 +1,67 @@
-import React, { createContext, useContext, useState } from 'react';
-import type { AuthUser } from '../api/types.ts';
+import React, { createContext, useCallback, useContext, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { setUnauthorizedHandler } from '../api/client.ts';
+import type { AuthUser, MeResponse } from '../api/types.ts';
+import { authKeys } from '../queries/auth/keys.ts';
+import { useMe } from '../queries/auth/queries.ts';
+import { useLogout } from '../queries/auth/mutations.ts';
 
 interface AuthContextValue {
   currentUser: AuthUser | null;
-  isLocked: boolean;
+  isLoading: boolean;
   login: (user: AuthUser) => void;
-  lock: () => void;
-  logout: () => void;
-  setIsLocked: (locked: boolean) => void;
+  logout: () => Promise<void>;
+  lock: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-const STORAGE_KEY = 'ticketflow_current_user';
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? (JSON.parse(saved) as AuthUser) : null;
-    } catch {
-      return null;
-    }
-  });
+  const queryClient = useQueryClient();
+  const { data, isLoading } = useMe();
+  const logoutMutation = useLogout();
 
-  // Si no hay usuario guardado previamente, la aplicación arranca bloqueada
-  const [isLocked, setIsLocked] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return !saved;
-    } catch {
-      return true;
-    }
-  });
+  const currentUser = data?.user ?? null;
 
-  const login = (user: AuthUser) => {
-    setCurrentUser(user);
-    setIsLocked(false);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
-    } catch {
-      // ignore storage errors
-    }
-  };
+  const clearSessionState = useCallback(() => {
+    queryClient.clear();
+    queryClient.setQueryData<MeResponse>(authKeys.me(), { user: null });
+  }, [queryClient]);
 
-  const lock = () => {
-    setIsLocked(true);
-  };
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      clearSessionState();
+    });
+    return () => {
+      setUnauthorizedHandler(null);
+    };
+  }, [clearSessionState]);
 
-  const logout = () => {
-    setCurrentUser(null);
-    setIsLocked(true);
+  const login = useCallback(
+    (user: AuthUser) => {
+      queryClient.setQueryData<MeResponse>(authKeys.me(), { user });
+    },
+    [queryClient]
+  );
+
+  const logout = useCallback(async () => {
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      await logoutMutation.mutateAsync();
     } catch {
-      // ignore storage errors
+      // Clear local session state even if network request fails
+    } finally {
+      clearSessionState();
     }
-  };
+  }, [logoutMutation, clearSessionState]);
 
   return (
     <AuthContext.Provider
       value={{
         currentUser,
-        isLocked,
+        isLoading,
         login,
-        lock,
         logout,
-        setIsLocked,
+        lock: logout,
       }}
     >
       {children}

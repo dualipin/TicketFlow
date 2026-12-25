@@ -57,7 +57,7 @@ const titles: Record<
 
 export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenAbrirCaja }) => {
   const location = useLocation();
-  const { currentUser, lock, setIsLocked } = useAuth();
+  const { currentUser, logout } = useAuth();
   const { theme, resolvedTheme, cycleTheme } = useTheme();
   const { data: corteActivoData } = useCorteActivo();
 
@@ -158,7 +158,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenAbrirCaja }) => {
             <Button
               variant="ghost"
               size="sm"
-              onClick={lock}
+              onClick={() => void logout()}
               className="text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg w-8 px-0 has-data-[icon=inline-start]:pl-0 sm:w-auto sm:px-2.5 sm:has-data-[icon=inline-start]:pl-2 gap-1.5 text-xs transition-colors duration-150"
               title="Bloquear pantalla o cambiar operador"
               aria-label="Bloquear pantalla o cambiar operador"
@@ -170,7 +170,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onOpenAbrirCaja }) => {
             <Button
               variant="default"
               size="sm"
-              onClick={() => setIsLocked(true)}
+              onClick={() => void logout()}
               className="w-8 px-0 has-data-[icon=inline-start]:pl-0 sm:w-auto sm:px-3 sm:has-data-[icon=inline-start]:pl-2 text-xs rounded-lg"
               title="Identificarse"
               aria-label="Identificarse"

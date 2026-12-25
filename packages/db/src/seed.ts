@@ -23,8 +23,7 @@ export async function seed(): Promise<void> {
   await db.insert(Usuario).values({
     nombre: "Administrador",
     rol: "ADMIN",
-    pin: await Bun.password.hash("123456"),
-    password: await Bun.password.hash("Admin1234!"),
+    pin: await Bun.password.hash("1234"),
     activo: 1,
   });
 

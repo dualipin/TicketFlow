@@ -11,7 +11,6 @@ interface AuthContextValue {
   isLoading: boolean;
   login: (user: AuthUser) => void;
   logout: () => Promise<void>;
-  lock: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -61,7 +60,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         login,
         logout,
-        lock: logout,
       }}
     >
       {children}

@@ -5,15 +5,13 @@ import {
   KeyRound,
   Pencil,
   Plus,
-  Shield,
-  Store,
   UserCheck,
   Users,
   UserX,
-  Wrench,
 } from 'lucide-react';
 import type { RolUsuario, Usuario } from '../../api/types.ts';
 import { useAuth } from '../../lib/auth-context.tsx';
+import { getRoleMeta, ROLE_OPTIONS } from '../../lib/roles.tsx';
 import {
   useCreateUsuario,
   useUpdateUsuario,
@@ -55,24 +53,6 @@ import {
   SelectValue,
 } from '../ui/select.tsx';
 import { Spinner } from '../ui/spinner.tsx';
-
-const ROLES: { value: RolUsuario; label: string }[] = [
-  { value: 'ADMIN', label: 'Administrador (ADMIN)' },
-  { value: 'TECNICO', label: 'Técnico (TECNICO)' },
-  { value: 'MOSTRADOR', label: 'Mostrador (MOSTRADOR)' },
-];
-
-function getRoleIcon(rol: RolUsuario) {
-  switch (rol) {
-    case 'ADMIN':
-      return <Shield strokeWidth={1.75} className="size-3.5 text-muted-foreground" />;
-    case 'TECNICO':
-      return <Wrench strokeWidth={1.75} className="size-3.5 text-muted-foreground" />;
-    case 'MOSTRADOR':
-    default:
-      return <Store strokeWidth={1.75} className="size-3.5 text-muted-foreground" />;
-  }
-}
 
 export const UsuariosView: React.FC = () => {
   const { currentUser } = useAuth();
@@ -156,7 +136,7 @@ export const UsuariosView: React.FC = () => {
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <Users strokeWidth={1.75} className="size-5" />
+              <Users strokeWidth={1.75} className="size-4" />
             </EmptyMedia>
             <EmptyTitle>Sin usuarios registrados</EmptyTitle>
             <EmptyDescription>
@@ -170,6 +150,7 @@ export const UsuariosView: React.FC = () => {
             {usuarios.map((usuario) => {
               const isActive = Boolean(usuario.activo);
               const isSelf = currentUser?.id === usuario.id;
+              const { icon: RoleIcon } = getRoleMeta(usuario.rol);
 
               return (
                 <div
@@ -197,7 +178,7 @@ export const UsuariosView: React.FC = () => {
 
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="secondary" className="gap-1">
-                          {getRoleIcon(usuario.rol)}
+                          <RoleIcon strokeWidth={1.75} className="size-3.5 text-muted-foreground" />
                           <span>{usuario.rol}</span>
                         </Badge>
 
@@ -247,56 +228,65 @@ export const UsuariosView: React.FC = () => {
         </Card>
       )}
 
-      <CreateUsuarioDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        isPending={createMutation.isPending}
-        onSubmit={async (values) => {
-          await createMutation.mutateAsync(values);
-          toast.success(`Usuario "${values.nombre}" creado`);
-          setCreateOpen(false);
-        }}
-      />
-
-      <EditUsuarioDialog
-        key={editingUser?.id ?? 'none'}
+      <UsuarioFormDialog
+        key={editingUser ? `edit-${editingUser.id}` : createOpen ? 'create' : 'closed'}
+        open={createOpen || Boolean(editingUser)}
         usuario={editingUser}
         onOpenChange={(open) => {
-          if (!open) setEditingUser(null);
+          if (!open) {
+            setCreateOpen(false);
+            setEditingUser(null);
+          }
         }}
-        isPending={updateMutation.isPending}
-        onSubmit={async (id, values) => {
-          await updateMutation.mutateAsync({ id, payload: values });
-          toast.success('Usuario actualizado');
-          setEditingUser(null);
+        isPending={createMutation.isPending || updateMutation.isPending}
+        onSubmit={async (values) => {
+          if (editingUser) {
+            await updateMutation.mutateAsync({ id: editingUser.id, payload: values });
+            toast.success('Usuario actualizado');
+            setEditingUser(null);
+          } else {
+            if (!values.pin) return;
+            await createMutation.mutateAsync({
+              nombre: values.nombre,
+              rol: values.rol,
+              pin: values.pin,
+            });
+            toast.success(`Usuario "${values.nombre}" creado`);
+            setCreateOpen(false);
+          }
         }}
       />
     </div>
   );
 };
 
-interface CreateUsuarioDialogProps {
+interface UsuarioFormDialogProps {
   open: boolean;
+  usuario: Usuario | null;
   onOpenChange: (open: boolean) => void;
   isPending: boolean;
-  onSubmit: (values: { nombre: string; rol: RolUsuario; pin: string }) => Promise<void>;
+  onSubmit: (values: { nombre: string; rol: RolUsuario; pin?: string }) => Promise<void>;
 }
 
-const CreateUsuarioDialog: React.FC<CreateUsuarioDialogProps> = ({
+const UsuarioFormDialog: React.FC<UsuarioFormDialogProps> = ({
   open,
+  usuario,
   onOpenChange,
   isPending,
   onSubmit,
 }) => {
-  const [nombre, setNombre] = useState('');
-  const [rol, setRol] = useState<RolUsuario>('TECNICO');
+  const isEdit = Boolean(usuario);
+  const [nombre, setNombre] = useState(usuario?.nombre ?? '');
+  const [rol, setRol] = useState<RolUsuario>(usuario?.rol ?? 'TECNICO');
   const [pin, setPin] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ nombre?: string; pin?: string }>({});
 
+  const idPrefix = isEdit ? 'edit-usuario' : 'create-usuario';
+
   const reset = () => {
-    setNombre('');
-    setRol('TECNICO');
+    setNombre(usuario?.nombre ?? '');
+    setRol(usuario?.rol ?? 'TECNICO');
     setPin('');
     setFormError(null);
     setFieldErrors({});
@@ -313,11 +303,18 @@ const CreateUsuarioDialog: React.FC<CreateUsuarioDialogProps> = ({
 
     const errors: { nombre?: string; pin?: string } = {};
     if (!nombre.trim()) {
-      errors.nombre = 'El nombre es obligatorio';
+      errors.nombre = isEdit
+        ? 'El nombre no puede estar vacío'
+        : 'El nombre es obligatorio';
     }
-    if (!/^\d{4}$/.test(pin.trim())) {
+
+    const trimmedPin = pin.trim();
+    if (!isEdit && !/^\d{4}$/.test(trimmedPin)) {
       errors.pin = 'El PIN debe ser de exactamente 4 dígitos numéricos';
+    } else if (isEdit && trimmedPin.length > 0 && !/^\d{4}$/.test(trimmedPin)) {
+      errors.pin = 'El nuevo PIN debe ser de exactamente 4 dígitos numéricos';
     }
+
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -325,10 +322,20 @@ const CreateUsuarioDialog: React.FC<CreateUsuarioDialogProps> = ({
 
     setFieldErrors({});
     try {
-      await onSubmit({ nombre: nombre.trim(), rol, pin: pin.trim() });
-      reset();
+      await onSubmit({
+        nombre: nombre.trim(),
+        rol,
+        ...(trimmedPin.length > 0 ? { pin: trimmedPin } : {}),
+      });
+      if (!isEdit) reset();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Error al crear el usuario');
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : isEdit
+            ? 'Error al actualizar el usuario'
+            : 'Error al crear el usuario'
+      );
     }
   };
 
@@ -336,9 +343,11 @@ const CreateUsuarioDialog: React.FC<CreateUsuarioDialogProps> = ({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Nuevo Usuario</DialogTitle>
+          <DialogTitle>{isEdit ? 'Editar Usuario' : 'Nuevo Usuario'}</DialogTitle>
           <DialogDescription>
-            Registra un operador con su rol y un PIN numérico de 4 dígitos para acceder al sistema.
+            {isEdit
+              ? `Actualiza el nombre o rol de ${usuario?.nombre}. Opcionalmente ingresa un nuevo PIN de 4 dígitos para restablecer su acceso.`
+              : 'Registra un operador con su rol y un PIN numérico de 4 dígitos para acceder al sistema.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -352,26 +361,26 @@ const CreateUsuarioDialog: React.FC<CreateUsuarioDialogProps> = ({
 
           <FieldGroup className="gap-4">
             <Field data-invalid={Boolean(fieldErrors.nombre) || undefined}>
-              <FieldLabel htmlFor="create-usuario-nombre">Nombre</FieldLabel>
+              <FieldLabel htmlFor={`${idPrefix}-nombre`}>Nombre</FieldLabel>
               <Input
-                id="create-usuario-nombre"
+                id={`${idPrefix}-nombre`}
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
-                placeholder="Ej. Laura Gómez"
+                placeholder={isEdit ? undefined : 'Ej. Laura Gómez'}
                 aria-invalid={Boolean(fieldErrors.nombre) || undefined}
-                autoFocus
+                autoFocus={!isEdit}
               />
               {fieldErrors.nombre && <FieldError>{fieldErrors.nombre}</FieldError>}
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="create-usuario-rol">Rol</FieldLabel>
+              <FieldLabel htmlFor={`${idPrefix}-rol`}>Rol</FieldLabel>
               <Select value={rol} onValueChange={(v) => v && setRol(v as RolUsuario)}>
-                <SelectTrigger id="create-usuario-rol" className="w-full">
+                <SelectTrigger id={`${idPrefix}-rol`} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {ROLES.map((r) => (
+                  {ROLE_OPTIONS.map((r) => (
                     <SelectItem key={r.value} value={r.value}>
                       {r.label}
                     </SelectItem>
@@ -381,21 +390,32 @@ const CreateUsuarioDialog: React.FC<CreateUsuarioDialogProps> = ({
             </Field>
 
             <Field data-invalid={Boolean(fieldErrors.pin) || undefined}>
-              <FieldLabel htmlFor="create-usuario-pin">PIN de 4 dígitos</FieldLabel>
+              <FieldLabel htmlFor={`${idPrefix}-pin`}>
+                {isEdit ? (
+                  <>
+                    <KeyRound strokeWidth={1.75} className="size-3.5" />
+                    <span>Nuevo PIN (opcional)</span>
+                  </>
+                ) : (
+                  'PIN de 4 dígitos'
+                )}
+              </FieldLabel>
               <Input
-                id="create-usuario-pin"
+                id={`${idPrefix}-pin`}
                 type="password"
                 inputMode="numeric"
                 maxLength={4}
                 value={pin}
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="••••"
+                placeholder={isEdit ? 'Dejar vacío para mantener actual' : '••••'}
                 className="font-mono tracking-widest"
                 aria-invalid={Boolean(fieldErrors.pin) || undefined}
               />
-              <FieldDescription>
-                Solo 4 dígitos numéricos. Se almacenará cifrado con Argon2.
-              </FieldDescription>
+              {!isEdit && (
+                <FieldDescription>
+                  Solo 4 dígitos numéricos. Se almacenará cifrado con Argon2.
+                </FieldDescription>
+              )}
               {fieldErrors.pin && <FieldError>{fieldErrors.pin}</FieldError>}
             </Field>
           </FieldGroup>
@@ -411,146 +431,7 @@ const CreateUsuarioDialog: React.FC<CreateUsuarioDialogProps> = ({
             </Button>
             <Button type="submit" disabled={isPending}>
               {isPending && <Spinner data-icon="inline-start" />}
-              <span>Crear Usuario</span>
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
-interface EditUsuarioDialogProps {
-  usuario: Usuario | null;
-  onOpenChange: (open: boolean) => void;
-  isPending: boolean;
-  onSubmit: (
-    id: number,
-    values: { nombre?: string; rol?: RolUsuario; pin?: string }
-  ) => Promise<void>;
-}
-
-const EditUsuarioDialog: React.FC<EditUsuarioDialogProps> = ({
-  usuario,
-  onOpenChange,
-  isPending,
-  onSubmit,
-}) => {
-  const [nombre, setNombre] = useState(usuario?.nombre ?? '');
-  const [rol, setRol] = useState<RolUsuario>(usuario?.rol ?? 'TECNICO');
-  const [pin, setPin] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<{ nombre?: string; pin?: string }>({});
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!usuario) return;
-    setFormError(null);
-
-    const errors: { nombre?: string; pin?: string } = {};
-    if (!nombre.trim()) {
-      errors.nombre = 'El nombre no puede estar vacío';
-    }
-    const trimmedPin = pin.trim();
-    if (trimmedPin.length > 0 && !/^\d{4}$/.test(trimmedPin)) {
-      errors.pin = 'El nuevo PIN debe ser de exactamente 4 dígitos numéricos';
-    }
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      return;
-    }
-
-    setFieldErrors({});
-    try {
-      await onSubmit(usuario.id, {
-        nombre: nombre.trim(),
-        rol,
-        ...(trimmedPin.length > 0 ? { pin: trimmedPin } : {}),
-      });
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Error al actualizar el usuario');
-    }
-  };
-
-  return (
-    <Dialog open={Boolean(usuario)} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Editar Usuario</DialogTitle>
-          <DialogDescription>
-            Actualiza el nombre o rol de {usuario?.nombre}. Opcionalmente ingresa un nuevo PIN de
-            4 dígitos para restablecer su acceso.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-5">
-          {formError && (
-            <Alert variant="destructive">
-              <AlertCircle strokeWidth={1.75} className="size-4" />
-              <AlertDescription>{formError}</AlertDescription>
-            </Alert>
-          )}
-
-          <FieldGroup className="gap-4">
-            <Field data-invalid={Boolean(fieldErrors.nombre) || undefined}>
-              <FieldLabel htmlFor="edit-usuario-nombre">Nombre</FieldLabel>
-              <Input
-                id="edit-usuario-nombre"
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-                aria-invalid={Boolean(fieldErrors.nombre) || undefined}
-              />
-              {fieldErrors.nombre && <FieldError>{fieldErrors.nombre}</FieldError>}
-            </Field>
-
-            <Field>
-              <FieldLabel htmlFor="edit-usuario-rol">Rol</FieldLabel>
-              <Select value={rol} onValueChange={(v) => v && setRol(v as RolUsuario)}>
-                <SelectTrigger id="edit-usuario-rol" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ROLES.map((r) => (
-                    <SelectItem key={r.value} value={r.value}>
-                      {r.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-
-            <Field data-invalid={Boolean(fieldErrors.pin) || undefined}>
-              <FieldLabel htmlFor="edit-usuario-pin">
-                <KeyRound strokeWidth={1.75} className="size-3.5" />
-                <span>Nuevo PIN (opcional)</span>
-              </FieldLabel>
-              <Input
-                id="edit-usuario-pin"
-                type="password"
-                inputMode="numeric"
-                maxLength={4}
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="Dejar vacío para mantener actual"
-                className="font-mono tracking-widest"
-                aria-invalid={Boolean(fieldErrors.pin) || undefined}
-              />
-              {fieldErrors.pin && <FieldError>{fieldErrors.pin}</FieldError>}
-            </Field>
-          </FieldGroup>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={isPending}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={isPending}>
-              {isPending && <Spinner data-icon="inline-start" />}
-              <span>Guardar Cambios</span>
+              <span>{isEdit ? 'Guardar Cambios' : 'Crear Usuario'}</span>
             </Button>
           </DialogFooter>
         </form>

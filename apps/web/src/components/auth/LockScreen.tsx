@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useOperadores } from '../../queries/auth/queries.ts';
 import { useLogin } from '../../queries/auth/mutations.ts';
 import { useAuth } from '../../lib/auth-context.tsx';
+import { getRoleMeta } from '../../lib/roles.tsx';
 import type { OperadorPublico } from '../../api/types.ts';
 import { Button } from '../ui/button.tsx';
 import { Badge } from '../ui/badge.tsx';
@@ -11,9 +12,6 @@ import { Spinner } from '../ui/spinner.tsx';
 import { Card } from '../ui/card.tsx';
 import {
   Lock,
-  Shield,
-  Wrench,
-  Store,
   ArrowLeft,
   Check,
   AlertCircle,
@@ -23,11 +21,7 @@ import { cn } from '../../lib/utils.ts';
 
 const PIN_LENGTH = 4;
 
-interface LockScreenProps {
-  onSuccess?: () => void;
-}
-
-export const LockScreen: React.FC<LockScreenProps> = ({ onSuccess }) => {
+export const LockScreen: React.FC = () => {
   const { login } = useAuth();
   const {
     data: operadores = [],
@@ -65,13 +59,12 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onSuccess }) => {
           pin: pinToSubmit,
         });
         login(response.user);
-        onSuccess?.();
       } catch (err: unknown) {
         setErrorMessage(err instanceof Error ? err.message : 'Error al autenticar con PIN');
         setPinInput('');
       }
     },
-    [selectedUser, isSubmitting, loginMutation, login, onSuccess]
+    [selectedUser, isSubmitting, loginMutation, login]
   );
 
   const handleKeypadPress = useCallback(
@@ -121,27 +114,6 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onSuccess }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedUser, pinInput, handleKeypadPress, handleKeypadBackspace, handlePinSubmit]);
 
-  const getRoleBadge = (rol: string) => {
-    switch (rol) {
-      case 'ADMIN':
-        return {
-          label: 'Administrador',
-          icon: <Shield strokeWidth={1.75} className="size-3" />,
-        };
-      case 'TECNICO':
-        return {
-          label: 'Técnico',
-          icon: <Wrench strokeWidth={1.75} className="size-3" />,
-        };
-      case 'MOSTRADOR':
-      default:
-        return {
-          label: 'Mostrador',
-          icon: <Store strokeWidth={1.75} className="size-3" />,
-        };
-    }
-  };
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-foreground/20 dark:bg-background/75 backdrop-blur-md p-4 duration-150 motion-safe:animate-in motion-safe:fade-in">
       <Card className="my-auto w-full max-w-lg p-6 sm:p-8 rounded-xl border border-border bg-popover backdrop-blur-xl shadow-none transition-colors duration-150">
@@ -156,14 +128,14 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onSuccess }) => {
           <p className="text-sm text-muted-foreground mt-1 font-normal">
             {selectedUser
               ? 'Ingresa tu PIN de 4 dígitos para continuar'
-              : 'Selecciona tu usuario para iniciar turno o sesión'}
+              : 'Selecciona tu usuario para iniciar sesión'}
           </p>
         </div>
 
         {/* Error Alert */}
         {errorMessage && (
           <Alert variant="destructive" className="mb-5">
-            <AlertCircle className="size-4 shrink-0" />
+            <AlertCircle strokeWidth={1.75} className="size-4 shrink-0" />
             <AlertDescription className="font-medium text-sm">
               {errorMessage}
             </AlertDescription>
@@ -185,24 +157,24 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onSuccess }) => {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto p-1">
                 {operadores.map((user) => {
-                  const badge = getRoleBadge(user.rol);
+                  const { label, icon: RoleIcon } = getRoleMeta(user.rol);
                   return (
                     <button
                       key={user.id}
                       onClick={() => handleSelectUser(user)}
                       className="flex items-center gap-3.5 p-3.5 rounded-xl border border-border bg-card hover:border-foreground/40 text-left transition-all group focus:outline-none focus:ring-2 focus:ring-foreground/20"
                     >
-                      <Avatar className="size-11 rounded-full flex items-center justify-center font-semibold text-sm border border-border bg-muted/60 text-foreground shrink-0 group-hover:scale-105 transition-transform">
+                      <Avatar className="size-11 rounded-full flex items-center justify-center font-medium text-sm border border-border bg-muted/60 text-foreground shrink-0 group-hover:scale-105 transition-transform">
                         <AvatarFallback>{user.nombre.charAt(0).toUpperCase()}</AvatarFallback>
                       </Avatar>
                       <div className="min-w-0 flex-1">
-                        <div className="font-semibold text-sm text-foreground truncate group-hover:text-primary transition-colors">
+                        <div className="font-medium text-sm text-foreground truncate group-hover:text-primary transition-colors">
                           {user.nombre}
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <Badge variant="secondary" className="gap-1 font-normal rounded-full">
-                            {badge.icon}
-                            {badge.label}
+                            <RoleIcon strokeWidth={1.75} className="size-3" />
+                            {label}
                           </Badge>
                         </div>
                       </div>
@@ -221,11 +193,11 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onSuccess }) => {
                   <AvatarFallback>{selectedUser.nombre.charAt(0).toUpperCase()}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">
-                  <div className="font-semibold text-sm text-foreground truncate">
+                  <div className="font-medium text-sm text-foreground truncate">
                     {selectedUser.nombre}
                   </div>
                   <div className="text-xs text-muted-foreground flex items-center gap-1">
-                    {getRoleBadge(selectedUser.rol).label}
+                    {getRoleMeta(selectedUser.rol).label}
                   </div>
                 </div>
               </div>
@@ -237,7 +209,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onSuccess }) => {
                 disabled={isSubmitting}
                 className="shrink-0 gap-1 text-xs text-muted-foreground hover:text-foreground"
               >
-                <ArrowLeft data-icon="inline-start" />
+                <ArrowLeft strokeWidth={1.75} data-icon="inline-start" />
                 <span>Cambiar</span>
               </Button>
             </div>
@@ -281,7 +253,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onSuccess }) => {
                   className="h-13 rounded-full border-border bg-card text-muted-foreground hover:text-foreground active:scale-[0.95]"
                   title="Borrar dígito"
                 >
-                  <Delete className="size-5" />
+                  <Delete strokeWidth={1.75} className="size-4" />
                 </Button>
 
                 <Button
@@ -301,7 +273,11 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onSuccess }) => {
                   className="h-13 rounded-full font-normal active:scale-[0.95]"
                   title="Confirmar PIN"
                 >
-                  {isSubmitting ? <Spinner className="size-5" /> : <Check className="size-5" />}
+                  {isSubmitting ? (
+                    <Spinner className="size-4" />
+                  ) : (
+                    <Check strokeWidth={1.75} className="size-4" />
+                  )}
                 </Button>
               </div>
 

@@ -8,6 +8,8 @@ export type {
   Usuario,
   OperadorPublico,
   AuthUser,
+  CreateUsuarioInput,
+  UpdateUsuarioInput,
   LoginPinPayload,
   LoginResponse,
   MeResponse,

@@ -79,9 +79,11 @@ Los campos exactos de tablas y contratos residen en [schema.ts](../packages/db/s
   - Al cerrar, calcula `diferencia = montoReal - montoCalculado`; el frontend aplica bandas de tolerancia operativa y auditoría en el Arqueo.
 - **Clientes (`/api/clientes`):**
   - El teléfono único es la llave de vinculación entre Taller, POS y consultas de WhatsApp. No almacena datos fiscales (RFC) por simplicidad operativa.
-- **Autenticación (`/api/auth`):**
-  - *Estado actual:* selección de Usuario + PIN hasheado con Argon2 en mostrador (con rate-limiting en memoria de 5 intentos / 5 min) y contraseña tradicional para `ADMIN` / acceso remoto.
-  - *Evolución prevista:* el flujo actual se simplificará gradualmente en futuras iteraciones para reducir fricción operativa.
+- **Autenticación y Usuarios (`/api/auth`):**
+  - Acceso uniforme sin contraseñas para todos los roles (`ADMIN`, `TECNICO`, `MOSTRADOR`) mediante selector visual de `Usuario` + PIN numérico obligatorio de 4 dígitos almacenado con Argon2 ([ADR-0005](../docs/adr/0005-pin-only-stateless-cookie-auth.md)).
+  - Límite de intentos progresivo por `usuarioId`: 5 fallos → bloqueo de 5 minutos; cualquier fallo posterior tras expirar ese bloqueo → bloqueo de 15 minutos; un inicio de sesión exitoso reinicia el contador.
+  - Sesión ligera en cookie `HttpOnly` firmada con HMAC-SHA256 (`SameSite=Lax`, `Path=/`, TTL de 8 horas, `Secure` condicional para HTTPS/túnel) con secreto persistido en `<dataDir>/.auth-secret` si `AUTH_SECRET` no está definido.
+  - El middleware `requireAuth` valida firma, expiración y estado activo en SQLite por llave primaria (revocación inmediata al desactivar o cambiar rol); `requireAdmin` restringe `/api/auth/usuarios*` al rol `ADMIN`, impidiendo desactivar o degradar al último `ADMIN` activo y sin exponer hashes `pin` ni realizar borrado físico.
 - **WhatsApp (`/api/whatsapp`):**
   - `GET /api/whatsapp/consultar/:telefono` expone el estado de los Tickets del Cliente filtrando estrictamente `esPrivada === 0` (nunca expone notas privadas).
 
@@ -111,7 +113,6 @@ Los campos exactos de tablas y contratos residen en [schema.ts](../packages/db/s
 - **Conectividad multi-dispositivo sin instaladores extra:** PC servidor vía Tauri/`localhost:3000`; PCs secundarias vía `http://ticketflow.local:3000` (PWA); iPhones de técnicos vía HTTPS (Cloudflare Tunnel) o LAN Wi-Fi subiendo evidencias comprimidas en navegador (`~250–350 KB`). Un instalador ligero `TicketFlow-Client-Setup.exe` solo se agregará si una caja secundaria exige hardware USB directo (impresora térmica silenciosa).
 - **Backups nocturnos:** sincronización automatizada de `TICKETFLOW_DATA_DIR` / `data/` hacia **Google Drive**.
 - **Portal público de clientes (`apps/portal`):** consulta de estado de reparación compartiendo [DESIGN.md](../DESIGN.md) global y `@ticketflow/shared`.
-- **Simplificación de autenticación:** pulido progresivo del flujo de `/api/auth` y `LockScreen`.
 
 ---
 

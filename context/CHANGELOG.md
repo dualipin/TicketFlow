@@ -16,6 +16,8 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 - Documentación estructurada del proyecto: `GLOSSARY.md`, `docs/adr/` (`0001`–`0003`), `README.md` raíz, `context/CHANGELOG.md` y especificación técnica completa en `context/spec.md`.
 - ADR-0004 (`docs/adr/0004-variation-owned-catalog-photos-and-grouped-pos.md`) y actualización de `Variación` en `GLOSSARY.md` definiendo fotografías de catálogo por `Variación`, captura compatible con iOS Safari y agrupación de tarjetas por `Producto` con carrusel en el POS.
 - Tabla `VariacionImagen`, endpoints `/api/inventario/imagenes` (almacenamiento en `<UPLOADS_DIR>/productos/`), validación de 1..5 fotos por `Variación` en Productos físicos, compresión con fallback a JPEG para iOS Safari, miniaturas en Inventario y Carrito del POS, y catálogo agrupado por `Producto` con selector rápido de `Variación` y carrusel automático en hover (`pointerType === "mouse"`, `prefers-reduced-motion`).
+- ADR-0005 (`docs/adr/0005-pin-only-stateless-cookie-auth.md`): autenticación uniforme sin contraseñas con PIN de 4 dígitos, cookie `HttpOnly` firmada con HMAC-SHA256 (`Secure` condicional en HTTPS) y verificación inmediata por PK en SQLite (`requireAuth` / `requireAdmin`).
+- Vista administrativa de **Usuarios** (`apps/web/src/components/usuarios/UsuariosView.tsx`) accesible solo para `ADMIN` con alta, edición de nombre/rol, restablecimiento de PIN y activación/desactivación sin borrado físico ni degradación del último `ADMIN` activo.
 
 ### Changed
 - Reorganización del monorepo: `packages/backend` → `apps/server` (`@ticketflow/server`) y `packages/frontend` → `apps/web` (`@ticketflow/web`).

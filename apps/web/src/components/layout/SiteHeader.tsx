@@ -15,6 +15,7 @@ import {
   Receipt,
   Coins,
   Boxes,
+  Users,
   Sun,
   Moon,
   Monitor,
@@ -52,6 +53,11 @@ const titles: Record<
     title: 'Corte de Caja',
     subtitle: 'Arqueo de turnos y balance',
     icon: Coins,
+  },
+  '/usuarios': {
+    title: 'Usuarios',
+    subtitle: 'Operadores, roles y PINs de acceso',
+    icon: Users,
   },
 };
 

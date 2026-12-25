@@ -31,6 +31,7 @@ import {
   Plus,
   Lock,
   Shield,
+  Users,
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
@@ -108,6 +109,16 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       description: 'Turnos de caja y arqueos',
       badge: isCajaAbierta ? 'Activo' : undefined,
     },
+    ...(currentUser?.rol === 'ADMIN'
+      ? [
+          {
+            title: 'Usuarios',
+            url: '/usuarios',
+            icon: Users,
+            description: 'Operadores, roles y PINs',
+          },
+        ]
+      : []),
   ];
 
   return (

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { Usuario, db } from "@ticketflow/db";
 import type {
   AuthUser,
@@ -9,6 +9,7 @@ import type {
   UpdateUsuarioParsed,
 } from "@ticketflow/shared";
 import {
+  ConflictError,
   NotFoundError,
   TooManyRequestsError,
   UnauthorizedError,
@@ -211,6 +212,33 @@ export function createAuthService(options: { now?: () => number } = {}) {
         .limit(1);
       if (!existing) {
         throw new NotFoundError("Usuario no encontrado");
+      }
+
+      const willDeactivate = input.activo !== undefined && !Boolean(input.activo);
+      const willDemoteFromAdmin = input.rol !== undefined && input.rol !== "ADMIN";
+
+      if (
+        existing.rol === "ADMIN" &&
+        existing.activo === 1 &&
+        (willDeactivate || willDemoteFromAdmin)
+      ) {
+        const otherActiveAdmins = await db
+          .select({ id: Usuario.id })
+          .from(Usuario)
+          .where(
+            and(
+              eq(Usuario.rol, "ADMIN"),
+              eq(Usuario.activo, 1),
+              ne(Usuario.id, id)
+            )
+          )
+          .limit(1);
+
+        if (otherActiveAdmins.length === 0) {
+          throw new ConflictError(
+            "No se puede desactivar o cambiar el rol del último administrador activo"
+          );
+        }
       }
 
       const updateData: Partial<typeof Usuario.$inferInsert> = {};

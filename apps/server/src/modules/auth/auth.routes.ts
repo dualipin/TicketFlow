@@ -17,6 +17,7 @@ import {
   type AppEnv,
 } from "../../lib/session.ts";
 import { throwOnValidationError } from "../../lib/validate.ts";
+import { createRequireAuth, requireAdmin } from "./auth.middleware.ts";
 import { createAuthService } from "./auth.service.ts";
 
 export interface AuthRoutesOptions {
@@ -29,6 +30,7 @@ export function createAuthRoutes(options: AuthRoutesOptions = {}): Hono<AppEnv> 
   const secret = resolveAuthSecret(options.secret);
   const now = options.now ?? Date.now;
   const service = createAuthService({ now });
+  const requireAuthMiddleware = createRequireAuth({ secret, now });
 
   // GET /api/auth/operadores - Lista pública mínima de operadores activos para LockScreen
   routes.get("/operadores", async (c) => {
@@ -85,15 +87,17 @@ export function createAuthRoutes(options: AuthRoutesOptions = {}): Hono<AppEnv> 
     return c.json({ user });
   });
 
-  // GET /api/auth/usuarios - Lista de usuarios (en Ticket 03 se protegerá con requireAuth + requireAdmin)
-  routes.get("/usuarios", async (c) => {
+  // GET /api/auth/usuarios - Lista administrativa de usuarios (solo ADMIN)
+  routes.get("/usuarios", requireAuthMiddleware, requireAdmin, async (c) => {
     const usuarios = await service.listUsuarios();
     return c.json(usuarios);
   });
 
-  // POST /api/auth/usuarios - Crear nuevo usuario con PIN hasheado
+  // POST /api/auth/usuarios - Crear nuevo usuario con PIN hasheado (solo ADMIN)
   routes.post(
     "/usuarios",
+    requireAuthMiddleware,
+    requireAdmin,
     zValidator("json", createUsuarioSchema, throwOnValidationError),
     async (c) => {
       const body = c.req.valid("json");
@@ -102,9 +106,11 @@ export function createAuthRoutes(options: AuthRoutesOptions = {}): Hono<AppEnv> 
     }
   );
 
-  // PATCH /api/auth/usuarios/:id - Modificar usuario
+  // PATCH /api/auth/usuarios/:id - Modificar usuario (solo ADMIN)
   routes.patch(
     "/usuarios/:id",
+    requireAuthMiddleware,
+    requireAdmin,
     zValidator("param", usuarioIdParamSchema, throwOnValidationError),
     zValidator("json", updateUsuarioSchema, throwOnValidationError),
     async (c) => {

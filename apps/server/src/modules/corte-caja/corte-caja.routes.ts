@@ -5,10 +5,11 @@ import {
   cerrarCorteSchema,
   corteIdParamSchema,
 } from "@ticketflow/shared";
+import type { AppEnv } from "../../lib/session.ts";
 import { throwOnValidationError } from "../../lib/validate.ts";
 import { corteCajaService } from "./corte-caja.service.ts";
 
-export const corteCajaRoutes = new Hono();
+export const corteCajaRoutes = new Hono<AppEnv>();
 
 // GET /api/corte-caja/activo - Obtiene el corte de caja actualmente abierto (si existe)
 corteCajaRoutes.get("/activo", async (c) => {
@@ -22,7 +23,8 @@ corteCajaRoutes.post(
   zValidator("json", abrirCorteSchema, throwOnValidationError),
   async (c) => {
     const body = c.req.valid("json");
-    const corte = await corteCajaService.abrir(body);
+    const usuarioId = c.get("user").id;
+    const corte = await corteCajaService.abrir(body, usuarioId);
     return c.json(corte, 201);
   }
 );

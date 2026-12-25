@@ -1,12 +1,15 @@
 import { describe, expect, it } from "bun:test";
 import {
   abrirCorteSchema,
+  addBitacoraSchema,
   cerrarCorteSchema,
   createProductoSchema,
   createTicketSchema,
   createUsuarioSchema,
   createVentaSchema,
   loginPinSchema,
+  registerPagoSchema,
+  updateTicketCostoSchema,
   updateTicketEstadoSchema,
   updateUsuarioSchema,
 } from "./index.ts";
@@ -69,7 +72,7 @@ describe("@ticketflow/shared Zod schemas", () => {
   });
 
   describe("taller schemas", () => {
-    it("createTicketSchema enforces clienteId or (nombreCliente and telefonoCliente)", () => {
+    it("createTicketSchema enforces clienteId or (nombreCliente and telefonoCliente), keeps tecnicoId optional, and strips usuarioId", () => {
       const missingClient = createTicketSchema.safeParse({
         dispositivo: "iPhone 13",
         falla: "No enciende",
@@ -81,43 +84,82 @@ describe("@ticketflow/shared Zod schemas", () => {
         telefonoCliente: "5512345678",
         dispositivo: "iPhone 13",
         falla: "No enciende",
+        tecnicoId: 2,
+        usuarioId: 99,
       });
       expect(withInlineClient.success).toBe(true);
+      if (withInlineClient.success) {
+        expect(withInlineClient.data.tecnicoId).toBe(2);
+        expect("usuarioId" in withInlineClient.data).toBe(false);
+      }
     });
 
-    it("updateTicketEstadoSchema normalizes lowercase estado to uppercase and rejects invalid", () => {
-      const valid = updateTicketEstadoSchema.safeParse({ estado: "listo" });
+    it("updateTicketEstadoSchema normalizes lowercase estado to uppercase, strips usuarioId, and rejects invalid", () => {
+      const valid = updateTicketEstadoSchema.safeParse({ estado: "listo", usuarioId: 99 });
       expect(valid.success).toBe(true);
       if (valid.success) {
         expect(valid.data.estado).toBe("LISTO");
+        expect("usuarioId" in valid.data).toBe(false);
       }
 
       const invalid = updateTicketEstadoSchema.safeParse({ estado: "INVALIDO" });
       expect(invalid.success).toBe(false);
     });
+
+    it("updateTicketCostoSchema, addBitacoraSchema, and registerPagoSchema do not require usuarioId and strip it", () => {
+      const costo = updateTicketCostoSchema.safeParse({ costoTotal: 500, usuarioId: 99 });
+      expect(costo.success).toBe(true);
+      if (costo.success) {
+        expect("usuarioId" in costo.data).toBe(false);
+      }
+
+      const bitacora = addBitacoraSchema.safeParse({ nota: "Pantalla revisada", usuarioId: 99 });
+      expect(bitacora.success).toBe(true);
+      if (bitacora.success) {
+        expect("usuarioId" in bitacora.data).toBe(false);
+      }
+
+      const pago = registerPagoSchema.safeParse({ monto: 250, usuarioId: 99 });
+      expect(pago.success).toBe(true);
+      if (pago.success) {
+        expect("usuarioId" in pago.data).toBe(false);
+      }
+    });
   });
 
   describe("pos & corte-caja schemas", () => {
-    it("createVentaSchema requires non-empty items and allows MIXTO tender fields", () => {
+    it("createVentaSchema requires non-empty items, does not require usuarioId, and allows MIXTO tender fields", () => {
       const emptyItems = createVentaSchema.safeParse({
-        usuarioId: 1,
         items: [],
       });
       expect(emptyItems.success).toBe(false);
 
       const mixto = createVentaSchema.safeParse({
-        usuarioId: 1,
+        usuarioId: 99,
         metodoPago: "MIXTO",
         montoEfectivo: 100,
         montoTarjeta: 50,
         items: [{ variacionId: 1, cantidad: 1, precioUnit: 150 }],
       });
       expect(mixto.success).toBe(true);
+      if (mixto.success) {
+        expect("usuarioId" in mixto.data).toBe(false);
+      }
     });
 
-    it("abrirCorteSchema and cerrarCorteSchema validate required fields", () => {
-      expect(abrirCorteSchema.safeParse({ montoInicial: 100 }).success).toBe(false);
-      expect(abrirCorteSchema.safeParse({ usuarioId: 1, montoInicial: 500 }).success).toBe(true);
+    it("abrirCorteSchema and cerrarCorteSchema validate required fields without usuarioId", () => {
+      const abrirDefault = abrirCorteSchema.safeParse({});
+      expect(abrirDefault.success).toBe(true);
+      if (abrirDefault.success) {
+        expect(abrirDefault.data.montoInicial).toBe(0);
+      }
+
+      const abrirConMonto = abrirCorteSchema.safeParse({ usuarioId: 99, montoInicial: 500 });
+      expect(abrirConMonto.success).toBe(true);
+      if (abrirConMonto.success) {
+        expect(abrirConMonto.data.montoInicial).toBe(500);
+        expect("usuarioId" in abrirConMonto.data).toBe(false);
+      }
 
       expect(cerrarCorteSchema.safeParse({}).success).toBe(false);
       expect(cerrarCorteSchema.safeParse({ montoReal: 500 }).success).toBe(true);

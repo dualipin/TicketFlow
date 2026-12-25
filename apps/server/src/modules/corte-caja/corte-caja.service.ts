@@ -32,7 +32,7 @@ export const corteCajaService = {
     const corte = await db.query.CorteCaja.findFirst({
       where: { estado: "ABIERTO" },
       with: {
-        usuario: true,
+        usuario: { columns: { pin: false } },
         ventas: true,
         pagosCobrados: true,
       },
@@ -64,7 +64,7 @@ export const corteCajaService = {
     };
   },
 
-  async abrir(input: AbrirCorteParsed) {
+  async abrir(input: AbrirCorteParsed, usuarioId: number) {
     const [activo] = await db
       .select()
       .from(CorteCaja)
@@ -80,7 +80,7 @@ export const corteCajaService = {
     const [usuario] = await db
       .select({ id: Usuario.id })
       .from(Usuario)
-      .where(eq(Usuario.id, input.usuarioId))
+      .where(eq(Usuario.id, usuarioId))
       .limit(1);
     if (!usuario) {
       throw new NotFoundError("Usuario no encontrado");
@@ -91,7 +91,7 @@ export const corteCajaService = {
     const [corte] = await db
       .insert(CorteCaja)
       .values({
-        usuarioId: input.usuarioId,
+        usuarioId,
         montoInicial,
         montoCalculado: montoInicial,
         estado: "ABIERTO",
@@ -167,7 +167,7 @@ export const corteCajaService = {
   async list() {
     return await db.query.CorteCaja.findMany({
       with: {
-        usuario: true,
+        usuario: { columns: { pin: false } },
         ventas: true,
         pagosCobrados: true,
       },

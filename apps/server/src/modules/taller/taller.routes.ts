@@ -9,10 +9,11 @@ import {
   updateTicketCostoSchema,
   updateTicketEstadoSchema,
 } from "@ticketflow/shared";
+import type { AppEnv } from "../../lib/session.ts";
 import { throwOnValidationError } from "../../lib/validate.ts";
 import { tallerService } from "./taller.service.ts";
 
-export const tallerRoutes = new Hono();
+export const tallerRoutes = new Hono<AppEnv>();
 
 // GET /api/taller/tickets - Listar tickets con filtros
 tallerRoutes.get(
@@ -42,7 +43,8 @@ tallerRoutes.post(
   zValidator("json", createTicketSchema, throwOnValidationError),
   async (c) => {
     const body = c.req.valid("json");
-    const createdFull = await tallerService.createTicket(body);
+    const usuarioId = c.get("user").id;
+    const createdFull = await tallerService.createTicket(body, usuarioId);
     return c.json(createdFull, 201);
   }
 );
@@ -55,7 +57,8 @@ tallerRoutes.patch(
   async (c) => {
     const { id } = c.req.valid("param");
     const body = c.req.valid("json");
-    const result = await tallerService.updateEstado(id, body);
+    const usuarioId = c.get("user").id;
+    const result = await tallerService.updateEstado(id, body, usuarioId);
     return c.json(result);
   }
 );
@@ -68,7 +71,8 @@ tallerRoutes.patch(
   async (c) => {
     const { id } = c.req.valid("param");
     const body = c.req.valid("json");
-    const updated = await tallerService.updateCosto(id, body);
+    const usuarioId = c.get("user").id;
+    const updated = await tallerService.updateCosto(id, body, usuarioId);
     return c.json(updated);
   }
 );
@@ -81,7 +85,8 @@ tallerRoutes.post(
   async (c) => {
     const { id } = c.req.valid("param");
     const body = c.req.valid("json");
-    const bitacora = await tallerService.addBitacora(id, body);
+    const usuarioId = c.get("user").id;
+    const bitacora = await tallerService.addBitacora(id, body, usuarioId);
     return c.json(bitacora, 201);
   }
 );
@@ -94,7 +99,8 @@ tallerRoutes.post(
   async (c) => {
     const { id } = c.req.valid("param");
     const body = c.req.valid("json");
-    const result = await tallerService.registerPago(id, body);
+    const usuarioId = c.get("user").id;
+    const result = await tallerService.registerPago(id, body, usuarioId);
     return c.json(result, 201);
   }
 );

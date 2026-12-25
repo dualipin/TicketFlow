@@ -1,25 +1,39 @@
 import { describe, expect, it, beforeAll } from "bun:test";
-import { Hono } from "hono";
-import { Usuario, Variacion, db } from "@ticketflow/db";
-import { registerErrorHandler } from "../../app.ts";
+import { Variacion, db } from "@ticketflow/db";
+import type { OperadorPublico } from "@ticketflow/shared";
+import { createServerApp } from "../../app.ts";
 import { calcularMontoEfectivoVenta } from "../corte-caja/index.ts";
-import { posRoutes } from "./pos.routes.ts";
 
-const app = registerErrorHandler(new Hono());
-app.route("/api/pos", posRoutes);
+const TEST_SECRET = "test-secret-pos-corte-mixto-0123456789abcdef";
+const app = createServerApp({ secret: TEST_SECRET });
 
 let sampleVariacionId = 1;
-let sampleUsuarioId = 2;
+let sessionCookie = "";
+
+function extractSessionCookie(setCookieHeader: string | null): string {
+  if (!setCookieHeader) return "";
+  const match = setCookieHeader.match(/ticketflow_session=([^;]+)/);
+  return match ? `ticketflow_session=${match[1]}` : "";
+}
 
 beforeAll(async () => {
   const [existingVar] = await db.select().from(Variacion).limit(1);
   if (existingVar) {
     sampleVariacionId = existingVar.id;
   }
-  const [existingUser] = await db.select().from(Usuario).limit(1);
-  if (existingUser) {
-    sampleUsuarioId = existingUser.id;
-  }
+
+  const opRes = await app.request("/api/auth/operadores");
+  expect(opRes.status).toBe(200);
+  const operadores = (await opRes.json()) as OperadorPublico[];
+  const admin = operadores.find((u) => u.rol === "ADMIN")!;
+
+  const loginRes = await app.request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ usuarioId: admin.id, pin: "1234" }),
+  });
+  expect(loginRes.status).toBe(200);
+  sessionCookie = extractSessionCookie(loginRes.headers.get("set-cookie"));
 });
 
 describe("POS & Corte de Caja - Flujo de Pago Mixto (Dual-Tender)", () => {
@@ -53,9 +67,11 @@ describe("POS & Corte de Caja - Flujo de Pago Mixto (Dual-Tender)", () => {
     it("rejects MIXTO payment when montoEfectivo or montoTarjeta are missing", async () => {
       const res = await app.request("/api/pos/ventas", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: sessionCookie,
+        },
         body: JSON.stringify({
-          usuarioId: sampleUsuarioId,
           metodoPago: "MIXTO",
           items: [{ variacionId: sampleVariacionId, cantidad: 1, precioUnit: 100 }],
         }),
@@ -69,9 +85,11 @@ describe("POS & Corte de Caja - Flujo de Pago Mixto (Dual-Tender)", () => {
     it("rejects MIXTO payment when cash + card does not match total", async () => {
       const res = await app.request("/api/pos/ventas", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: sessionCookie,
+        },
         body: JSON.stringify({
-          usuarioId: sampleUsuarioId,
           metodoPago: "MIXTO",
           montoEfectivo: 40,
           montoTarjeta: 50, // Sum = 90, Total = 100

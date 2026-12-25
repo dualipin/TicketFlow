@@ -45,7 +45,6 @@ export const createTicketSchema = z
     costoTotal: z.coerce.number().min(0).optional().default(0),
     anticipo: z.coerce.number().min(0).optional().default(0),
     metodoPago: metodoPagoEnum.optional().default("EFECTIVO"),
-    usuarioId: z.coerce.number().int().positive().optional(),
     notaInicial: z.string().trim().optional(),
     notaEsPrivada: z.boolean().optional(),
     tecnicoId: z.coerce.number().int().positive().optional(),
@@ -63,29 +62,25 @@ export const updateTicketEstadoSchema = z.object({
     .min(1, "El nuevo estado es requerido")
     .transform((s) => s.toUpperCase())
     .pipe(ticketEstadoEnum),
-  usuarioId: z.coerce.number().int().positive().optional(),
   nota: z.string().trim().optional(),
   esPrivada: z.boolean().optional(),
 });
 
 export const updateTicketCostoSchema = z.object({
   costoTotal: z.number({ error: "costoTotal debe ser un número" }),
-  usuarioId: z.coerce.number().int().positive().optional(),
 });
 
 export const addBitacoraSchema = z.object({
-  usuarioId: z.coerce.number({ error: "nota y usuarioId son obligatorios" }).int().positive(),
   nota: z
-    .string({ error: "nota y usuarioId son obligatorios" })
+    .string({ error: "nota es obligatoria" })
     .trim()
-    .min(1, "nota y usuarioId son obligatorios"),
+    .min(1, "nota es obligatoria"),
   esPrivada: z.boolean().optional(),
 });
 
 export const registerPagoSchema = z.object({
-  usuarioId: z.coerce.number({ error: "monto y usuarioId son obligatorios" }).int().positive(),
   monto: z.coerce
-    .number({ error: "monto y usuarioId son obligatorios" })
+    .number({ error: "monto es obligatorio" })
     .positive("El monto debe ser mayor a 0"),
   metodoPago: metodoPagoEnum.optional().default("EFECTIVO"),
   notas: z.string().trim().optional().nullable(),
@@ -104,14 +99,12 @@ export type RegisterPagoParsed = z.infer<typeof registerPagoSchema>;
 export interface UpdateTicketStatusInput {
   id: number;
   estado: TicketEstado;
-  usuarioId?: number;
   nota?: string;
   esPrivada?: boolean;
 }
 
 export interface AddBitacoraInput {
   ticketId: number;
-  usuarioId: number;
   nota: string;
   esPrivada?: boolean;
 }
@@ -119,12 +112,10 @@ export interface AddBitacoraInput {
 export interface UpdateTicketCostoInput {
   id: number;
   costoTotal: number;
-  usuarioId?: number;
 }
 
 export interface RegisterPagoInput {
   ticketId: number;
-  usuarioId: number;
   monto: number;
   metodoPago?: MetodoPago;
   notas?: string;

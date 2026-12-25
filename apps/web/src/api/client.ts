@@ -29,6 +29,16 @@ export const networkSimulation = {
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(fn: (() => void) | null): void {
+  unauthorizedHandler = fn;
+}
+
+function isLoginEndpoint(endpoint: string): boolean {
+  return /(?:^|\/)auth\/login(?:$|\?)/.test(endpoint);
+}
+
 export async function apiFetch<T>(
   endpoint: string,
   options: RequestInit = {}
@@ -62,6 +72,7 @@ export async function apiFetch<T>(
 
   const response = await fetch(url, {
     ...restOptions,
+    credentials: 'include',
     headers: {
       ...defaultHeaders,
       ...headers,
@@ -70,6 +81,9 @@ export async function apiFetch<T>(
   });
 
   if (!response.ok) {
+    if (response.status === 401 && !isLoginEndpoint(endpoint)) {
+      unauthorizedHandler?.();
+    }
     let errorData: unknown;
     let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
 

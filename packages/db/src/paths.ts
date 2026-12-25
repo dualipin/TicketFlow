@@ -53,6 +53,14 @@ export function resolveDatabasePath(rawUrl?: string): string {
     : path.resolve(findWorkspaceRoot(), cleanUrl);
 }
 
+export function resolveDataDir(rawUrl?: string): string {
+  const dbPath = resolveDatabasePath(rawUrl);
+  if (dbPath === ":memory:" || dbPath.startsWith(":memory:")) {
+    return path.join(findWorkspaceRoot(), "data");
+  }
+  return path.dirname(dbPath);
+}
+
 export function resolveUploadsDir(rawDir?: string): string {
   const trimmed = rawDir?.trim();
   if (!trimmed) {

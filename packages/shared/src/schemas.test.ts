@@ -4,10 +4,11 @@ import {
   cerrarCorteSchema,
   createProductoSchema,
   createTicketSchema,
+  createUsuarioSchema,
   createVentaSchema,
-  loginPasswordSchema,
   loginPinSchema,
   updateTicketEstadoSchema,
+  updateUsuarioSchema,
 } from "./index.ts";
 
 describe("@ticketflow/shared Zod schemas", () => {
@@ -21,7 +22,7 @@ describe("@ticketflow/shared Zod schemas", () => {
       }
     });
 
-    it("loginPinSchema accepts string or numeric pin and trims it", () => {
+    it("loginPinSchema accepts exact 4-digit string or numeric pin and trims it", () => {
       const res = loginPinSchema.safeParse({ usuarioId: 3, pin: " 2222 " });
       expect(res.success).toBe(true);
       if (res.success) {
@@ -30,15 +31,26 @@ describe("@ticketflow/shared Zod schemas", () => {
       }
     });
 
-    it("loginPasswordSchema requires usuarioId or nombre", () => {
-      const missingBoth = loginPasswordSchema.safeParse({ password: "secret" });
-      expect(missingBoth.success).toBe(false);
+    it("loginPinSchema rejects non-4-digit or non-numeric pins", () => {
+      expect(loginPinSchema.safeParse({ usuarioId: 1, pin: "123" }).success).toBe(false);
+      expect(loginPinSchema.safeParse({ usuarioId: 1, pin: "123456" }).success).toBe(false);
+      expect(loginPinSchema.safeParse({ usuarioId: 1, pin: "12ab" }).success).toBe(false);
+    });
 
-      const withNombre = loginPasswordSchema.safeParse({
-        nombre: "Administrador",
-        password: "secret",
-      });
-      expect(withNombre.success).toBe(true);
+    it("createUsuarioSchema requires nombre and exact 4-digit numeric pin", () => {
+      expect(
+        createUsuarioSchema.safeParse({ nombre: "Ana", rol: "MOSTRADOR", pin: "4321" }).success
+      ).toBe(true);
+      expect(
+        createUsuarioSchema.safeParse({ nombre: "Ana", rol: "ADMIN", pin: "123456" }).success
+      ).toBe(false);
+      expect(createUsuarioSchema.safeParse({ nombre: "Ana" }).success).toBe(false);
+    });
+
+    it("updateUsuarioSchema allows optional pin but enforces 4 digits when provided", () => {
+      expect(updateUsuarioSchema.safeParse({ nombre: "Ana Actualizada" }).success).toBe(true);
+      expect(updateUsuarioSchema.safeParse({ pin: "9876" }).success).toBe(true);
+      expect(updateUsuarioSchema.safeParse({ pin: "12" }).success).toBe(false);
     });
   });
 

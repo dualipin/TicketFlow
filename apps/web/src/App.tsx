@@ -7,10 +7,28 @@ import { CorteCajaView } from './components/corte-caja/CorteCajaView.tsx';
 import { InventarioView } from './components/inventario/InventarioView.tsx';
 import { LockScreen } from './components/auth/LockScreen.tsx';
 import { useAuth } from './lib/auth-context.tsx';
+import { Spinner } from './components/ui/spinner.tsx';
 import { Toaster } from './components/ui/sonner.tsx';
 
 export function App() {
-  const { isLocked, setIsLocked } = useAuth();
+  const { currentUser, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Spinner className="size-6 text-primary" />
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <>
+        <LockScreen />
+        <Toaster position="bottom-right" />
+      </>
+    );
+  }
 
   return (
     <BrowserRouter>
@@ -25,9 +43,6 @@ export function App() {
           <Route path="*" element={<Navigate to="/taller" replace />} />
         </Route>
       </Routes>
-
-      {/* Pantalla de Bloqueo / Cambio de Operador */}
-      {isLocked && <LockScreen onSuccess={() => setIsLocked(false)} />}
 
       {/* Sistema Global de Notificaciones (Sonner) */}
       <Toaster position="bottom-right" />

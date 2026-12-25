@@ -4,13 +4,17 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** completed
 
-- [ ] `Usuario` en base de datos elimina la columna `password`, exige `pin` `NOT NULL` hasheado con Argon2 y el seed inicial crea los operadores con PIN de 4 dígitos (`1234`, `2222`, `3333`) sin contraseñas.
-- [ ] Contratos compartidos de `@ticketflow/shared` eliminan todo esquema y tipo de contraseña, validan PIN numérico exacto de 4 dígitos (`^\d{4}$`) y definen `OperadorPublico` y `MeResponse` re-exportados en el cliente web.
-- [ ] El servidor emite y verifica cookies de sesión `HttpOnly` firmadas con HMAC-SHA256 (`SameSite=Lax`, `Path=/`, `Max-Age=28800`, `Secure` solo bajo HTTPS / `X-Forwarded-Proto: https`) usando `AUTH_SECRET` o `.auth-secret` en el directorio de datos persistente.
-- [ ] El rate limit progresivo por `usuarioId` bloquea 5 minutos tras 5 fallos, 15 minutos ante cualquier fallo posterior tras expirar ese bloqueo, reinicia a cero al acertar y admite reloj inyectable para pruebas deterministas.
-- [ ] Los endpoints `GET /api/auth/operadores`, `POST /api/auth/login`, `POST /api/auth/logout` y `GET /api/auth/me` operan según especificación, sin exponer hashes ni secretos, y existen los middlewares `requireAuth` (con lookup por PK en SQLite) y `requireAdmin`.
-- [ ] El cliente HTTP web envía `credentials: "include"` e invoca un manejador global ante respuestas `401` (excluyendo `/auth/login`).
-- [ ] `AuthProvider` consulta `/api/auth/me` sin `localStorage`, `App` no monta el dashboard detrás de `LockScreen` hasta confirmar sesión, `LockScreen` usa solo selector visual + PIN de 4 dígitos con envío automático al cuarto dígito, y el botón de bloquear/cambiar operador cierra sesión y limpia la caché.
-- [ ] Pruebas automatizadas pasan en `@ticketflow/shared`, `apps/server` (costura HTTP completa con cookies, `Secure` condicional, expiración 8h y rate limit 5 min → 15 min) y `apps/web` (`apiFetch`).
+- [x] `Usuario` en base de datos elimina la columna `password`, exige `pin` `NOT NULL` hasheado con Argon2 y el seed inicial crea los operadores con PIN de 4 dígitos (`1234`, `2222`, `3333`) sin contraseñas.
+- [x] Contratos compartidos de `@ticketflow/shared` eliminan todo esquema y tipo de contraseña, validan PIN numérico exacto de 4 dígitos (`^\d{4}$`) y definen `OperadorPublico` y `MeResponse` re-exportados en el cliente web.
+- [x] El servidor emite y verifica cookies de sesión `HttpOnly` firmadas con HMAC-SHA256 (`SameSite=Lax`, `Path=/`, `Max-Age=28800`, `Secure` solo bajo HTTPS / `X-Forwarded-Proto: https`) usando `AUTH_SECRET` o `.auth-secret` en el directorio de datos persistente.
+- [x] El rate limit progresivo por `usuarioId` bloquea 5 minutos tras 5 fallos, 15 minutos ante cualquier fallo posterior tras expirar ese bloqueo, reinicia a cero al acertar y admite reloj inyectable para pruebas deterministas.
+- [x] Los endpoints `GET /api/auth/operadores`, `POST /api/auth/login`, `POST /api/auth/logout` y `GET /api/auth/me` operan según especificación, sin exponer hashes ni secretos, y existen los middlewares `requireAuth` (con lookup por PK en SQLite) y `requireAdmin`.
+- [x] El cliente HTTP web envía `credentials: "include"` e invoca un manejador global ante respuestas `401` (excluyendo `/auth/login`).
+- [x] `AuthProvider` consulta `/api/auth/me` sin `localStorage`, `App` no monta el dashboard detrás de `LockScreen` hasta confirmar sesión, `LockScreen` usa solo selector visual + PIN de 4 dígitos con envío automático al cuarto dígito, y el botón de bloquear/cambiar operador cierra sesión y limpia la caché.
+- [x] Pruebas automatizadas pasan en `@ticketflow/shared`, `apps/server` (costura HTTP completa con cookies, `Secure` condicional, expiración 8h y rate limit 5 min → 15 min) y `apps/web` (`apiFetch`).
+
+## Comments
+
+- Implementado y fusionado en `feat/auth-usuarios-pin` (`439f043`, merge `20f2d72` y ajustes de revisión `f1aebe3`).

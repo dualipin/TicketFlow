@@ -4,10 +4,14 @@
 
 **Blocked by:** 01: Autenticación por PIN de 4 dígitos con cookie HttpOnly firmada y LockScreen simplificado.
 
-**Status:** ready-for-agent
+**Status:** completed
 
-- [ ] Todos los endpoints operativos y el servicio de archivos subidos responden `401` sin sesión válida, mientras el chequeo de salud y las consultas de WhatsApp siguen públicos.
-- [ ] Los contratos compartidos y endpoints de Punto de Venta, Corte de Caja y Taller ya no requieren ni aceptan `usuarioId` en el cuerpo de entrada y toman el autor exclusivamente de `requireAuth` (conservando `tecnicoId` opcional en la creación de `Ticket`).
-- [ ] Ninguna relación `usuario` o `tecnico` incluida en respuestas de Ventas, Cortes de Caja o Tickets expone el campo `pin`.
-- [ ] El frontend elimina por completo los envíos manuales de `usuarioId` y los fallbacks `?? 1`, `?? 2` y `?? 3` en POS, Corte de Caja y Taller.
-- [ ] Las pruebas de contratos compartidos y las suites HTTP de Punto de Venta e Inventario pasan autenticadas mediante cookies reales, y existen pruebas de bloqueo `401` y autoría derivada de sesión.
+- [x] Todos los endpoints operativos y el servicio de archivos subidos responden `401` sin sesión válida, mientras el chequeo de salud y las consultas de WhatsApp siguen públicos.
+- [x] Los contratos compartidos y endpoints de Punto de Venta, Corte de Caja y Taller ya no requieren ni aceptan `usuarioId` en el cuerpo de entrada y toman el autor exclusivamente de `requireAuth` (conservando `tecnicoId` opcional en la creación de `Ticket`).
+- [x] Ninguna relación `usuario` o `tecnico` incluida en respuestas de Ventas, Cortes de Caja o Tickets expone el campo `pin`.
+- [x] El frontend elimina por completo los envíos manuales de `usuarioId` y los fallbacks `?? 1`, `?? 2` y `?? 3` en POS, Corte de Caja y Taller.
+- [x] Las pruebas de contratos compartidos y las suites HTTP de Punto de Venta e Inventario pasan autenticadas mediante cookies reales, y existen pruebas de bloqueo `401` y autoría derivada de sesión.
+
+## Comments
+
+- Implementado y fusionado en `feat/auth-usuarios-pin` (`74b7a91`, merge `96d1d3d`).

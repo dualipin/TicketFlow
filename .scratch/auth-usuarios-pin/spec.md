@@ -1,6 +1,6 @@
 # Spec: Refactorización de Usuarios y Autenticación por PIN sin Contraseñas
 
-Status: ready-for-agent
+Status: completed
 
 ## Problem Statement
 

@@ -72,7 +72,7 @@ pub fn start_server(app: &AppHandle) -> Result<(), String> {
         let state = app.state::<Mutex<SidecarState>>();
         if let Ok(mut guard) = state.lock() {
             guard.server_child = Some(child);
-        }
+        };
     }
 
     let handle = app.clone();
@@ -91,7 +91,7 @@ pub fn start_server(app: &AppHandle) -> Result<(), String> {
                     if let Ok(mut guard) = state.lock() {
                         guard.server_status = "error".to_string();
                         guard.server_error = Some(err);
-                    }
+                    };
                     let _ = handle.emit("status-changed", ());
                 }
                 CommandEvent::Terminated(payload) => {
@@ -110,7 +110,7 @@ pub fn start_server(app: &AppHandle) -> Result<(), String> {
                             });
                         }
                         guard.server_child = None;
-                    }
+                    };
                     let _ = handle.emit("status-changed", ());
                     break;
                 }
@@ -184,7 +184,7 @@ pub fn start_or_restart_cloudflared(
         let state = app.state::<Mutex<SidecarState>>();
         if let Ok(mut guard) = state.lock() {
             guard.cloudflared_child = Some(child);
-        }
+        };
     }
 
     let _ = app.emit("status-changed", ());
@@ -206,13 +206,13 @@ pub fn start_or_restart_cloudflared(
                         if let Ok(mut guard) = state.lock() {
                             guard.tunnel_status = "connected".to_string();
                             guard.tunnel_error = None;
-                        }
+                        };
                         let _ = handle.emit("status-changed", ());
                     } else if line.contains("ERR ") || line.contains("failed") {
                         let state = handle.state::<Mutex<SidecarState>>();
                         if let Ok(mut guard) = state.lock() {
                             guard.tunnel_error = Some(line);
-                        }
+                        };
                         let _ = handle.emit("status-changed", ());
                     }
                 }
@@ -233,7 +233,7 @@ pub fn start_or_restart_cloudflared(
                             }
                         }
                         guard.cloudflared_child = None;
-                    }
+                    };
                     let _ = handle.emit("status-changed", ());
                     break;
                 }
@@ -277,7 +277,7 @@ pub async fn shutdown_all_gracefully(app: &AppHandle) {
         if let Some(server) = guard.server_child.take() {
             let _ = server.kill();
         }
-    }
+    };
 }
 
 pub fn backup_database_before_update(

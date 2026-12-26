@@ -28,7 +28,7 @@ pub async fn check_for_updates_inner(app: &AppHandle) -> Result<UpdateStatus, St
             guard.checking = true;
             guard.error = None;
             emit_update_status(app, &guard);
-        }
+        };
     }
 
     let updater = app
@@ -127,7 +127,7 @@ pub async fn install_update_inner(app: &AppHandle) -> Result<(), String> {
                     if let Ok(mut guard) = state.lock() {
                         guard.progress_percent = pct;
                         emit_update_status(&app_for_progress, &guard);
-                    }
+                    };
                 },
                 || {},
             )
@@ -160,7 +160,7 @@ pub async fn install_update_inner(app: &AppHandle) -> Result<(), String> {
             guard.installing = false;
             guard.error = Some(msg.clone());
             emit_update_status(app, &guard);
-        }
+        };
     }
 
     result

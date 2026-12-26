@@ -60,7 +60,7 @@ pub fn run() {
                 if let Ok(mut guard) = state.lock() {
                     guard.server_status = "error".to_string();
                     guard.server_error = Some(err.clone());
-                }
+                };
                 let _ = handle.emit("server-error", err);
             } else {
                 let wait_handle = handle.clone();
@@ -72,7 +72,7 @@ pub fn run() {
                                 if let Ok(mut guard) = state.lock() {
                                     guard.server_status = "online".to_string();
                                     guard.server_error = None;
-                                }
+                                };
                             }
                             let _ = wait_handle.emit("status-changed", ());
 
@@ -88,7 +88,7 @@ pub fn run() {
                                 if let Ok(mut guard) = state.lock() {
                                     guard.server_status = "error".to_string();
                                     guard.server_error = Some(err.clone());
-                                }
+                                };
                             }
                             let _ = wait_handle.emit("status-changed", ());
                             let _ = wait_handle.emit("server-error", err);

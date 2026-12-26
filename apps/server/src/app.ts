@@ -1,6 +1,8 @@
+import { timingSafeEqual } from "node:crypto";
+import { existsSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { Hono, type Env } from "hono";
+import { Hono, type Context, type Env } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -15,11 +17,31 @@ import { inventarioRoutes } from "./modules/inventario/index.ts";
 import { posRoutes } from "./modules/pos/index.ts";
 import { tallerRoutes } from "./modules/taller/index.ts";
 import { whatsappRoutes } from "./modules/whatsapp/index.ts";
+import { registerStaticWebRoutes, type StaticAssetMap } from "./static-web.ts";
 
 export interface ServerAppOptions {
   now?: () => number;
   uploadsDir?: string;
   secret?: string;
+  webDistDir?: string;
+  staticAssets?: StaticAssetMap;
+  controlToken?: string;
+  version?: string;
+  isLoopbackRequest?: (c: Context<AppEnv>) => boolean;
+  onShutdown?: () => void | Promise<void>;
+}
+
+function verifyBearerToken(authHeader: string | undefined, expectedToken: string): boolean {
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return false;
+  }
+  const provided = authHeader.slice("Bearer ".length).trim();
+  const providedBuf = Buffer.from(provided, "utf8");
+  const expectedBuf = Buffer.from(expectedToken, "utf8");
+  if (providedBuf.length !== expectedBuf.length) {
+    return false;
+  }
+  return timingSafeEqual(providedBuf, expectedBuf);
 }
 
 export function registerErrorHandler<E extends Env>(app: Hono<E>): Hono<E> {
@@ -173,28 +195,70 @@ export function createServerApp(options: ServerAppOptions = {}): Hono<AppEnv> {
   app.route("/api/upload", adjuntosRoutes);
   app.route("/api/whatsapp", whatsappRoutes);
 
-  // Health check y documentación de endpoints
-  app.get("/", (c) => {
-    return c.json({
-      nombre: "TicketFlow Backend API",
-      estado: "Online",
-      version: "1.0.0",
-      modulos: [
-        "/api/auth",
-        "/api/clientes",
-        "/api/inventario",
-        "/api/taller",
-        "/api/pos",
-        "/api/corte-caja",
-        "/api/upload",
-        "/api/whatsapp",
-      ],
+  const version = options.version ?? process.env.TICKETFLOW_VERSION?.trim() ?? "0.1.0";
+  const controlToken = options.controlToken?.trim();
+
+  if (controlToken) {
+    app.post("/__internal/shutdown", (c) => {
+      if (
+        c.req.header("cf-connecting-ip") ||
+        c.req.header("cf-ray") ||
+        c.req.header("x-forwarded-for")
+      ) {
+        return c.json({ error: "Acceso denegado" }, 403);
+      }
+
+      if (options.isLoopbackRequest && !options.isLoopbackRequest(c)) {
+        return c.json({ error: "Solo loopback permitido" }, 403);
+      }
+
+      if (!verifyBearerToken(c.req.header("authorization"), controlToken)) {
+        return c.json({ error: "No autorizado" }, 401);
+      }
+
+      if (options.onShutdown) {
+        setTimeout(() => {
+          void options.onShutdown?.();
+        }, 25);
+      }
+
+      return c.json({ ok: true });
     });
-  });
+  }
 
   app.get("/health", (c) => {
-    return c.json({ status: "ok", timestamp: new Date().toISOString() });
+    return c.json({ status: "ok", version, timestamp: new Date().toISOString() });
   });
+
+  const hasWebDistDir = Boolean(
+    options.webDistDir && existsSync(path.join(options.webDistDir, "index.html"))
+  );
+  const hasStaticAssets = Boolean(options.staticAssets?.has("index.html"));
+
+  if (hasStaticAssets || hasWebDistDir) {
+    registerStaticWebRoutes(app, {
+      webDistDir: options.webDistDir,
+      staticAssets: options.staticAssets,
+    });
+  } else {
+    app.get("/", (c) => {
+      return c.json({
+        nombre: "TicketFlow Backend API",
+        estado: "Online",
+        version,
+        modulos: [
+          "/api/auth",
+          "/api/clientes",
+          "/api/inventario",
+          "/api/taller",
+          "/api/pos",
+          "/api/corte-caja",
+          "/api/upload",
+          "/api/whatsapp",
+        ],
+      });
+    });
+  }
 
   return app;
 }

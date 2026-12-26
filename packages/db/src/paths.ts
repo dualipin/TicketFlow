@@ -37,10 +37,21 @@ export function findWorkspaceRoot(startDir?: string): string {
   );
 }
 
+export function resolveBaseDataDir(rawDataDir?: string): string {
+  const trimmed = rawDataDir?.trim() || process.env.TICKETFLOW_DATA_DIR?.trim();
+  if (!trimmed) {
+    return path.join(findWorkspaceRoot(), "data");
+  }
+
+  return path.isAbsolute(trimmed)
+    ? trimmed
+    : path.resolve(findWorkspaceRoot(), trimmed);
+}
+
 export function resolveDatabasePath(rawUrl?: string): string {
   const trimmed = rawUrl?.trim();
   if (!trimmed) {
-    return path.join(findWorkspaceRoot(), "data", "ticketflow.db");
+    return path.join(resolveBaseDataDir(), "ticketflow.db");
   }
 
   const cleanUrl = trimmed.startsWith("file:") ? trimmed.slice(5) : trimmed;
@@ -56,7 +67,7 @@ export function resolveDatabasePath(rawUrl?: string): string {
 export function resolveDataDir(rawUrl?: string): string {
   const dbPath = resolveDatabasePath(rawUrl);
   if (dbPath === ":memory:" || dbPath.startsWith(":memory:")) {
-    return path.join(findWorkspaceRoot(), "data");
+    return resolveBaseDataDir();
   }
   return path.dirname(dbPath);
 }
@@ -64,10 +75,18 @@ export function resolveDataDir(rawUrl?: string): string {
 export function resolveUploadsDir(rawDir?: string): string {
   const trimmed = rawDir?.trim();
   if (!trimmed) {
-    return path.join(findWorkspaceRoot(), "data", "uploads");
+    return path.join(resolveBaseDataDir(), "uploads");
   }
 
   return path.isAbsolute(trimmed)
     ? trimmed
     : path.resolve(findWorkspaceRoot(), trimmed);
+}
+
+export function resolveBackupsDir(rawDataDir?: string): string {
+  return path.join(resolveBaseDataDir(rawDataDir), "backups");
+}
+
+export function resolveConfigPath(rawDataDir?: string): string {
+  return path.join(resolveBaseDataDir(rawDataDir), "config.json");
 }

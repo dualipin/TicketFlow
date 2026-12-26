@@ -1,5 +1,8 @@
 # Binaries
 cloudflared.exe
+apps/server/.sidecar-stage/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/binaries/*.exe
 
 # Dependencies
 node_modules/

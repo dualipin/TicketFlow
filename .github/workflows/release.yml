@@ -1,0 +1,182 @@
+name: Release Windows Installer
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión semver sin prefijo v (ej. 0.1.0)"
+        required: true
+        default: "0.1.0"
+        type: string
+      publish:
+        description: "Publicar release en dualipin/ticketflow-releases"
+        required: true
+        default: false
+        type: boolean
+
+jobs:
+  build-windows:
+    name: Build Windows Installer (NSIS + Sidecars)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./apps/desktop/src-tauri -> target"
+
+      - name: Resolve version
+        run: |
+          if ("${{ github.event_name }}" -eq "push") {
+            $rawVersion = "${{ github.ref_name }}"
+            $shouldPublish = "true"
+          } else {
+            $rawVersion = "${{ inputs.version }}"
+            $shouldPublish = "${{ inputs.publish }}".ToLowerInvariant()
+          }
+
+          $version = $rawVersion -replace '^v', ''
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+            throw "Versión inválida: $version"
+          }
+
+          $releaseTag = "v$version"
+          "TICKETFLOW_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "RELEASE_TAG=$releaseTag" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SHOULD_PUBLISH=$shouldPublish" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Sync desktop manifests to target version
+        run: |
+          bun -e '
+            import { readFileSync, writeFileSync } from "node:fs";
+            const version = process.env.TICKETFLOW_VERSION!;
+            for (const p of ["apps/desktop/package.json", "apps/desktop/src-tauri/tauri.conf.json"]) {
+              const json = JSON.parse(readFileSync(p, "utf8"));
+              json.version = version;
+              writeFileSync(p, JSON.stringify(json, null, 2) + "\n", "utf8");
+            }
+            const cargoPath = "apps/desktop/src-tauri/Cargo.toml";
+            const cargo = readFileSync(cargoPath, "utf8").replace(
+              /^version\s*=\s*"[^"]+"/m,
+              `version = "${version}"`
+            );
+            writeFileSync(cargoPath, cargo, "utf8");
+          '
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Bootstrap test DB and run automated checks
+        run: |
+          bun run db:check
+          bun run db:migrate
+          bun -e 'import { seed } from "@ticketflow/db/seed"; await seed();'
+          bun run --cwd packages/shared typecheck
+          bun run --cwd packages/shared test
+          bun run --cwd packages/db typecheck
+          bun run --cwd packages/db test
+          bun run --cwd apps/server typecheck
+          bun run test
+          bun run build
+
+      - name: Prepare sidecars (ticketflow-server + cloudflared)
+        env:
+          TICKETFLOW_VERSION: ${{ env.TICKETFLOW_VERSION }}
+        run: bun run desktop:prepare-sidecars
+
+      - name: Build and sign Tauri NSIS installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: bun run desktop:build
+
+      - name: Package release artifacts and generate latest.json
+        run: |
+          bun -e '
+            import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+            import path from "node:path";
+
+            const nsisDir = path.resolve("apps/desktop/src-tauri/target/release/bundle/nsis");
+            if (!existsSync(nsisDir)) {
+              throw new Error(`NSIS bundle directory not found: ${nsisDir}`);
+            }
+
+            const files = readdirSync(nsisDir);
+            const exeName = files.find((f) => f.endsWith("-setup.exe"));
+            if (!exeName) {
+              throw new Error(`Setup .exe not found in ${nsisDir}: ${files.join(", ")}`);
+            }
+            const sigName = `${exeName}.sig`;
+            if (!files.includes(sigName)) {
+              throw new Error(`Updater signature ${sigName} not found in ${nsisDir}`);
+            }
+
+            const outDir = path.resolve("release-artifacts");
+            rmSync(outDir, { recursive: true, force: true });
+            mkdirSync(outDir, { recursive: true });
+
+            copyFileSync(path.join(nsisDir, exeName), path.join(outDir, "TicketFlow-Server-Setup.exe"));
+            copyFileSync(path.join(nsisDir, sigName), path.join(outDir, "TicketFlow-Server-Setup.exe.sig"));
+
+            const version = process.env.TICKETFLOW_VERSION!;
+            const releaseTag = process.env.RELEASE_TAG!;
+            const signature = readFileSync(path.join(nsisDir, sigName), "utf8").trim();
+
+            const latest = {
+              version,
+              notes: `TicketFlow ${releaseTag}`,
+              pub_date: new Date().toISOString(),
+              platforms: {
+                "windows-x86_64": {
+                  signature,
+                  url: `https://github.com/dualipin/ticketflow-releases/releases/download/${releaseTag}/TicketFlow-Server-Setup.exe`,
+                },
+              },
+            };
+
+            writeFileSync(path.join(outDir, "latest.json"), JSON.stringify(latest, null, 2) + "\n", "utf8");
+            console.log("Generated release artifacts:", readdirSync(outDir));
+          '
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TicketFlow-Windows-${{ env.RELEASE_TAG }}
+          path: release-artifacts/
+
+      - name: Publish release to dualipin/ticketflow-releases
+        if: env.SHOULD_PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+        run: |
+          $repo = "dualipin/ticketflow-releases"
+          $tag = $env:RELEASE_TAG
+          $assets = @(
+            "release-artifacts/TicketFlow-Server-Setup.exe",
+            "release-artifacts/TicketFlow-Server-Setup.exe.sig",
+            "release-artifacts/latest.json"
+          )
+
+          gh release view $tag --repo $repo *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --repo $repo --clobber
+          } else {
+            gh release create $tag @assets --repo $repo --title "TicketFlow $tag" --notes "Instalador Windows de TicketFlow $tag con auto-actualización firmada." --latest
+          }

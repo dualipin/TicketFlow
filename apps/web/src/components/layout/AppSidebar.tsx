@@ -27,7 +27,6 @@ import {
   Receipt,
   Coins,
   Boxes,
-  Layers,
   Plus,
   Lock,
   Shield,
@@ -35,6 +34,8 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
+
+import { TicketFlowLogo } from '../brand/TicketFlowLogo.tsx';
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   onOpenCreateTicket?: () => void;
@@ -126,7 +127,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       {/* 1. Header con Brand Mark */}
       <SidebarHeader className="flex-row items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
         <div className="size-7 rounded-lg bg-secondary border border-border flex items-center justify-center shrink-0">
-          <Layers strokeWidth={1.75} className="size-4 text-foreground" />
+          <TicketFlowLogo className="size-[18px] text-foreground" />
         </div>
         <span className="font-medium tracking-[-0.026em] text-foreground truncate group-data-[collapsible=icon]:hidden">
           TicketFlow

@@ -9,7 +9,9 @@ import {
 } from "@ticketflow/shared";
 import { BadRequestError, NotFoundError } from "../../lib/errors.ts";
 
-const UPLOADS_DIR = join(resolveUploadsDir(process.env.UPLOADS_DIR), "tickets");
+function getTicketsUploadsDir(): string {
+  return join(resolveUploadsDir(process.env.UPLOADS_DIR), "tickets");
+}
 
 function normalizeMimeType(rawMime: string): string {
   return rawMime.split(";")[0]?.trim().toLowerCase() ?? "";
@@ -96,11 +98,12 @@ export const adjuntosService = {
       }
     }
 
-    await mkdir(UPLOADS_DIR, { recursive: true });
+    const ticketsUploadsDir = getTicketsUploadsDir();
+    await mkdir(ticketsUploadsDir, { recursive: true });
 
     const prefix = tipo.toLowerCase();
     const uniqueName = `ticket_${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${defaultExt}`;
-    const filePath = join(UPLOADS_DIR, uniqueName);
+    const filePath = join(ticketsUploadsDir, uniqueName);
 
     const arrayBuffer = await file.arrayBuffer();
     await writeFile(filePath, Buffer.from(arrayBuffer));
@@ -160,7 +163,7 @@ export const adjuntosService = {
 
     const filename = existing.url.split("/").pop();
     if (filename) {
-      const filePath = join(UPLOADS_DIR, filename);
+      const filePath = join(getTicketsUploadsDir(), filename);
       await unlink(filePath).catch(() => {
         // Ignorar si el archivo físico ya no existe
       });

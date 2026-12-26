@@ -18,6 +18,10 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 - Tabla `VariacionImagen`, endpoints `/api/inventario/imagenes` (almacenamiento en `<UPLOADS_DIR>/productos/`), validación de 1..5 fotos por `Variación` en Productos físicos, compresión con fallback a JPEG para iOS Safari, miniaturas en Inventario y Carrito del POS, y catálogo agrupado por `Producto` con selector rápido de `Variación` y carrusel automático en hover (`pointerType === "mouse"`, `prefers-reduced-motion`).
 - ADR-0005 (`docs/adr/0005-pin-only-stateless-cookie-auth.md`): autenticación uniforme sin contraseñas con PIN de 4 dígitos, cookie `HttpOnly` firmada con HMAC-SHA256 (`Secure` condicional en HTTPS) y verificación inmediata por PK en SQLite (`requireAuth` / `requireAdmin`).
 - Vista administrativa de **Usuarios** (`apps/web/src/components/usuarios/UsuariosView.tsx`) accesible solo para `ADMIN` con alta, edición de nombre/rol, restablecimiento de PIN y activación/desactivación sin borrado físico ni degradación del último `ADMIN` activo.
+- Empaquetado para Windows e instalador único (`TicketFlow-Server-Setup.exe`):
+  - Migraciones iniciales de Drizzle (`packages/db/drizzle/`), soporte de `TICKETFLOW_DATA_DIR` (`resolveBaseDataDir`, `resolveBackupsDir`, `resolveConfigPath`), `runStartupMigrations()` con respaldo automático previo (`backups/pre-v*.db`) y `ensureInitialAdmin()` para instalaciones limpias.
+  - Modo standalone en `@ticketflow/server` (servicio embebido de `apps/web/dist`, `POST /__internal/shutdown` protegido por token y loopback, script `bun run build:sidecar` generando `ticketflow-server-x86_64-pc-windows-msvc.exe`).
+  - Cascarón de escritorio `apps/desktop` (Tauri v2 NSIS per-user en español) con sidecars `ticketflow-server` y `cloudflared`, bandeja del sistema, inicio automático con Windows, instancia única, panel de control nativo y auto-actualizaciones firmadas vía `.github/workflows/release.yml` hacia `dualipin/ticketflow-releases`.
 
 ### Changed
 - Reorganización del monorepo: `packages/backend` → `apps/server` (`@ticketflow/server`) y `packages/frontend` → `apps/web` (`@ticketflow/web`).

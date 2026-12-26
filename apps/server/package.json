@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "tsdown",
+    "build:sidecar": "bun run scripts/build-sidecar.ts",
     "dev": "bun --watch src/index.ts",
     "start": "bun dist/server.mjs",
     "typecheck": "tsc --noEmit",

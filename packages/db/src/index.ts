@@ -4,6 +4,9 @@ import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import {
   findWorkspaceRoot,
+  resolveBackupsDir,
+  resolveBaseDataDir,
+  resolveConfigPath,
   resolveDataDir,
   resolveDatabasePath,
   resolveUploadsDir,
@@ -26,9 +29,25 @@ export const db = drizzle({
   relations,
 });
 
+export function checkpointAndCloseDatabase(client: Database = sqlite): void {
+  try {
+    client.run("PRAGMA wal_checkpoint(TRUNCATE);");
+  } catch {
+    // Ignore if already closed or read-only
+  }
+  try {
+    client.close();
+  } catch {
+    // Ignore if already closed
+  }
+}
+
 export {
   findWorkspaceRoot,
   relations,
+  resolveBackupsDir,
+  resolveBaseDataDir,
+  resolveConfigPath,
   resolveDataDir,
   resolveDatabasePath,
   resolveUploadsDir,

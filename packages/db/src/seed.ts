@@ -11,6 +11,26 @@ import {
   Variacion,
 } from "./schema.ts";
 
+export async function ensureInitialAdmin(database = db): Promise<boolean> {
+  const existingUsers = await database
+    .select({ id: Usuario.id })
+    .from(Usuario)
+    .limit(1);
+  if (existingUsers.length > 0) {
+    return false;
+  }
+
+  await database.insert(Usuario).values({
+    nombre: "Administrador",
+    rol: "ADMIN",
+    pin: await Bun.password.hash("1234"),
+    activo: 1,
+  });
+
+  console.log("Initial ADMIN user created (PIN: 1234).");
+  return true;
+}
+
 export async function seed(): Promise<void> {
   const existingUsers = await db.select({ id: Usuario.id }).from(Usuario).limit(1);
   if (existingUsers.length > 0) {

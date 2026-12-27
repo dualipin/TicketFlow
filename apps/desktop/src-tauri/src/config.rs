@@ -15,6 +15,8 @@ pub struct AppConfig {
     pub cloudflare_tunnel_token: Option<String>,
     #[serde(default, rename = "autoStartConfigured")]
     pub auto_start_configured: bool,
+    #[serde(default, rename = "tunnelUrls")]
+    pub tunnel_urls: Vec<String>,
 }
 
 impl Default for AppConfig {
@@ -23,6 +25,7 @@ impl Default for AppConfig {
             port: default_port(),
             cloudflare_tunnel_token: None,
             auto_start_configured: false,
+            tunnel_urls: Vec::new(),
         }
     }
 }

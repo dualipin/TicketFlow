@@ -1,3 +1,4 @@
+use crate::config::{save_config, AppConfig};
 use chrono::Utc;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,10 +18,16 @@ pub struct SidecarState {
     pub server_error: Option<String>,
     pub tunnel_status: String,
     pub tunnel_error: Option<String>,
+    pub tunnel_urls: Vec<String>,
 }
 
 impl SidecarState {
-    pub fn new(data_dir: PathBuf, port: u16, control_token: String) -> Self {
+    pub fn new(
+        data_dir: PathBuf,
+        port: u16,
+        control_token: String,
+        tunnel_urls: Vec<String>,
+    ) -> Self {
         Self {
             data_dir,
             port,
@@ -31,8 +38,60 @@ impl SidecarState {
             server_error: None,
             tunnel_status: "unconfigured".to_string(),
             tunnel_error: None,
+            tunnel_urls,
         }
     }
+}
+
+fn extract_tunnel_urls(line: &str) -> Option<Vec<String>> {
+    if !line.contains("Updated to new configuration") {
+        return None;
+    }
+
+    let marker = "config=\"";
+    let start_idx = line.find(marker)? + marker.len() - 1;
+    let bytes = line.as_bytes();
+    let mut end_idx = None;
+    let mut escaped = false;
+
+    for (offset, &b) in bytes[start_idx + 1..].iter().enumerate() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if b == b'\\' {
+            escaped = true;
+            continue;
+        }
+        if b == b'"' {
+            end_idx = Some(start_idx + 1 + offset);
+            break;
+        }
+    }
+
+    let quoted = &line[start_idx..=end_idx?];
+    let inner_json: String = serde_json::from_str(quoted).ok()?;
+    let parsed: serde_json::Value = serde_json::from_str(&inner_json).ok()?;
+    let ingress = parsed.get("ingress")?.as_array()?;
+
+    let mut urls = Vec::new();
+    for rule in ingress {
+        if let Some(raw_host) = rule.get("hostname").and_then(|v| v.as_str()) {
+            let host = raw_host
+                .trim()
+                .trim_start_matches("https://")
+                .trim_start_matches("http://")
+                .trim_end_matches('/');
+            if !host.is_empty() {
+                let url = format!("https://{host}");
+                if !urls.contains(&url) {
+                    urls.push(url);
+                }
+            }
+        }
+    }
+
+    Some(urls)
 }
 
 pub fn start_server(app: &AppHandle) -> Result<(), String> {
@@ -160,6 +219,7 @@ pub fn start_or_restart_cloudflared(
         if clean.is_empty() {
             guard.tunnel_status = "unconfigured".to_string();
             guard.tunnel_error = None;
+            guard.tunnel_urls.clear();
             drop(guard);
             let _ = app.emit("status-changed", ());
             return Ok(());
@@ -191,16 +251,39 @@ pub fn start_or_restart_cloudflared(
 
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        let mut last_line = String::new();
+        let mut last_meaningful_line = String::new();
         while let Some(event) = rx.recv().await {
             match event {
                 CommandEvent::Stdout(bytes) | CommandEvent::Stderr(bytes) => {
                     let line = String::from_utf8_lossy(&bytes).trim().to_string();
-                    if line.is_empty() {
+                    if line.is_empty() || line.starts_with("See 'cloudflared") {
                         continue;
                     }
-                    last_line = line.clone();
+                    last_meaningful_line = line.clone();
 
+                    if let Some(urls) = extract_tunnel_urls(&line) {
+                        let data_dir = {
+                            let state = handle.state::<Mutex<SidecarState>>();
+                            let mut maybe_dir = None;
+                            if let Ok(mut guard) = state.lock() {
+                                guard.tunnel_urls = urls.clone();
+                                maybe_dir = Some(guard.data_dir.clone());
+                            };
+                            maybe_dir
+                        };
+
+                        if let Some(dir) = data_dir {
+                            let cfg_state = handle.state::<Mutex<AppConfig>>();
+                            if let Ok(mut cfg_guard) = cfg_state.lock() {
+                                cfg_guard.tunnel_urls = urls;
+                                let _ = save_config(&dir, &cfg_guard);
+                            };
+                        }
+
+                        let _ = handle.emit("status-changed", ());
+                    }
+
+                    let lower = line.to_lowercase();
                     if line.contains("Registered tunnel connection") {
                         let state = handle.state::<Mutex<SidecarState>>();
                         if let Ok(mut guard) = state.lock() {
@@ -208,7 +291,11 @@ pub fn start_or_restart_cloudflared(
                             guard.tunnel_error = None;
                         };
                         let _ = handle.emit("status-changed", ());
-                    } else if line.contains("ERR ") || line.contains("failed") {
+                    } else if line.contains("Provided Tunnel token")
+                        || lower.contains("not valid")
+                        || line.contains("ERR ")
+                        || lower.contains("failed")
+                    {
                         let state = handle.state::<Mutex<SidecarState>>();
                         if let Ok(mut guard) = state.lock() {
                             guard.tunnel_error = Some(line);
@@ -221,8 +308,8 @@ pub fn start_or_restart_cloudflared(
                     if let Ok(mut guard) = state.lock() {
                         if guard.tunnel_status != "unconfigured" {
                             guard.tunnel_status = "error".to_string();
-                            if guard.tunnel_error.is_none() && !last_line.is_empty() {
-                                guard.tunnel_error = Some(last_line.clone());
+                            if guard.tunnel_error.is_none() && !last_meaningful_line.is_empty() {
+                                guard.tunnel_error = Some(last_meaningful_line.clone());
                             } else if guard.tunnel_error.is_none() {
                                 let code_str = payload
                                     .code

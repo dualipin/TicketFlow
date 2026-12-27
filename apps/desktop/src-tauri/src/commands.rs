@@ -20,6 +20,7 @@ pub struct DesktopStatus {
     pub server_error: Option<String>,
     pub tunnel_status: String,
     pub tunnel_error: Option<String>,
+    pub tunnel_urls: Vec<String>,
     pub has_tunnel_token: bool,
     pub autostart_enabled: bool,
     pub update: UpdateStatus,
@@ -43,7 +44,7 @@ fn collect_lan_urls(port: u16) -> Vec<String> {
 }
 
 fn build_status(app: &AppHandle) -> Result<DesktopStatus, String> {
-    let (data_dir, port, server_status, server_error, tunnel_status, tunnel_error) = {
+    let (data_dir, port, server_status, server_error, tunnel_status, tunnel_error, tunnel_urls) = {
         let state = app.state::<Mutex<SidecarState>>();
         let guard = state
             .lock()
@@ -55,6 +56,7 @@ fn build_status(app: &AppHandle) -> Result<DesktopStatus, String> {
             guard.server_error.clone(),
             guard.tunnel_status.clone(),
             guard.tunnel_error.clone(),
+            guard.tunnel_urls.clone(),
         )
     };
 
@@ -90,6 +92,7 @@ fn build_status(app: &AppHandle) -> Result<DesktopStatus, String> {
         server_error,
         tunnel_status,
         tunnel_error,
+        tunnel_urls,
         has_tunnel_token,
         autostart_enabled,
         update,
@@ -101,20 +104,69 @@ pub fn get_status(app: AppHandle) -> Result<DesktopStatus, String> {
     build_status(&app)
 }
 
+fn strip_wrapping_quotes(s: &str) -> &str {
+    s.trim().trim_matches(|c| c == '"' || c == '\'')
+}
+
+fn is_valid_tunnel_token(candidate: &str) -> bool {
+    candidate.starts_with("ey")
+        && candidate.len() >= 40
+        && candidate
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'_' | b'-'))
+}
+
+fn normalize_tunnel_token(raw: &str) -> Result<Option<String>, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+
+    let parts: Vec<&str> = trimmed
+        .split_whitespace()
+        .map(strip_wrapping_quotes)
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    let mut candidate: Option<&str> = None;
+
+    for pair in parts.windows(2) {
+        if pair[0] == "--token" || pair[0] == "install" {
+            candidate = Some(pair[1]);
+            break;
+        }
+    }
+
+    if candidate.is_none() {
+        candidate = parts
+            .iter()
+            .copied()
+            .find(|part| part.starts_with("ey") && part.len() >= 40);
+    }
+
+    if candidate.is_none() && parts.len() == 1 {
+        candidate = Some(parts[0]);
+    }
+
+    match candidate {
+        Some(tok) if is_valid_tunnel_token(tok) => Ok(Some(tok.to_string())),
+        _ => Err(
+            "Token inválido. Pega el token largo que empieza con 'ey...' o el comando completo de Cloudflare Zero Trust (ej. cloudflared.exe service install eyJh...)."
+                .to_string(),
+        ),
+    }
+}
+
 #[tauri::command]
 pub fn save_tunnel_token(app: AppHandle, token: String) -> Result<DesktopStatus, String> {
-    let trimmed = token.trim().to_string();
-    let next_token = if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed)
-    };
+    let next_token = normalize_tunnel_token(&token)?;
 
     let data_dir = {
         let state = app.state::<Mutex<SidecarState>>();
-        let guard = state
+        let mut guard = state
             .lock()
             .map_err(|_| "Estado de sidecars bloqueado".to_string())?;
+        guard.tunnel_urls.clear();
         guard.data_dir.clone()
     };
 
@@ -124,6 +176,7 @@ pub fn save_tunnel_token(app: AppHandle, token: String) -> Result<DesktopStatus,
             .lock()
             .map_err(|_| "Estado de configuración bloqueado".to_string())?;
         guard.cloudflare_tunnel_token = next_token.clone();
+        guard.tunnel_urls.clear();
         save_config(&data_dir, &guard)?;
     }
 

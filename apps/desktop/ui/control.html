@@ -266,14 +266,14 @@
 
       <!-- Acceso en el Taller -->
       <section class="card">
-        <h2 class="card-title">Acceso en el Taller (Local y Wi-Fi)</h2>
+        <h2 class="card-title">Acceso (Remoto, Local y Wi-Fi)</h2>
         <div id="urlList" class="url-list"></div>
       </section>
 
       <!-- Cloudflare Tunnel Token -->
       <section class="card">
         <h2 class="card-title">Acceso Remoto (Cloudflare Tunnel)</h2>
-        <p id="tokenHint" class="muted">Pega el Tunnel Token generado en Cloudflare Zero Trust.</p>
+        <p id="tokenHint" class="muted">Pega el Tunnel Token (<code>eyJh...</code>) o el comando completo copiado de Cloudflare Zero Trust.</p>
         <div class="input-row">
           <input
             id="tokenInput"
@@ -370,16 +370,23 @@
         error: { text: "Error", cls: "err" },
       };
 
-      function renderUrls(localUrl, lanUrls) {
+      function renderUrls(tunnelUrls, localUrl, lanUrls) {
         el.urlList.innerHTML = "";
-        const all = [localUrl, ...(lanUrls || [])];
-        all.forEach((url, idx) => {
+        const entries = [
+          ...(tunnelUrls || []).map((url) => ({ url, label: "Remoto HTTPS", highlight: true })),
+          { url: localUrl, label: "Local", highlight: false },
+          ...(lanUrls || []).map((url) => ({ url, label: "Wi-Fi LAN", highlight: false })),
+        ];
+        entries.forEach(({ url, label, highlight }) => {
           const item = document.createElement("div");
           item.className = "url-item";
+          if (highlight) {
+            item.style.borderColor = "var(--primary)";
+          }
 
           const span = document.createElement("span");
           span.className = "mono";
-          span.textContent = idx === 0 ? `${url} (Local)` : `${url} (Wi-Fi LAN)`;
+          span.textContent = `${url} (${label})`;
 
           const btn = document.createElement("button");
           btn.type = "button";
@@ -443,11 +450,11 @@
         el.tunnelError.hidden = !s.tunnel_error;
         el.tunnelError.textContent = s.tunnel_error || "";
 
-        renderUrls(s.local_url, s.lan_urls);
+        renderUrls(s.tunnel_urls, s.local_url, s.lan_urls);
 
         el.tokenHint.textContent = s.has_tunnel_token
           ? "Ya hay un Tunnel Token guardado en config.json. Pega uno nuevo si deseas reemplazarlo."
-          : "Pega el Tunnel Token generado en Cloudflare Zero Trust.";
+          : "Pega el Tunnel Token (eyJh...) o el comando completo copiado de Cloudflare Zero Trust.";
         el.disconnectBtn.disabled = !s.has_tunnel_token;
 
         el.autostartCheck.checked = Boolean(s.autostart_enabled);
@@ -474,6 +481,9 @@
           const s = await invoke("save_tunnel_token", { token });
           el.tokenInput.value = "";
           renderStatus(s);
+        } catch (err) {
+          el.tunnelError.hidden = false;
+          el.tunnelError.textContent = String(err);
         } finally {
           el.saveTokenBtn.disabled = false;
         }

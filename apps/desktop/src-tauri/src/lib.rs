@@ -36,13 +36,15 @@ pub fn run() {
             let mut cfg = load_config(&data_dir);
 
             if !cfg.auto_start_configured {
-                let _ = handle.autolaunch().enable();
-                cfg.auto_start_configured = true;
-                let _ = save_config(&data_dir, &cfg);
+                if handle.autolaunch().enable().is_ok() {
+                    cfg.auto_start_configured = true;
+                    let _ = save_config(&data_dir, &cfg);
+                }
             }
 
             let port = cfg.port;
             let token = cfg.cloudflare_tunnel_token.clone();
+            let tunnel_urls = cfg.tunnel_urls.clone();
             let control_token = Uuid::new_v4().to_string();
 
             app.manage(Mutex::new(cfg));
@@ -50,6 +52,7 @@ pub fn run() {
                 data_dir,
                 port,
                 control_token,
+                tunnel_urls,
             )));
             app.manage(Mutex::new(UpdateStatus::default()));
 

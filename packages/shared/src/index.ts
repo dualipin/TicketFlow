@@ -7,3 +7,4 @@ export * from "./taller.ts";
 export * from "./pos.ts";
 export * from "./corte-caja.ts";
 export * from "./whatsapp.ts";
+export * from "./impresion.ts";

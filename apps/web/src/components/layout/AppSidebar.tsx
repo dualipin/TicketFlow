@@ -31,6 +31,8 @@ import {
   Lock,
   Shield,
   Users,
+  Printer,
+  QrCode,
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
@@ -40,11 +42,13 @@ import { TicketFlowLogo } from '../brand/TicketFlowLogo.tsx';
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   onOpenCreateTicket?: () => void;
   onOpenAbrirCaja?: () => void;
+  onOpenCustomLabel?: () => void;
 }
 
 export const AppSidebar: React.FC<AppSidebarProps> = ({
   onOpenCreateTicket,
   onOpenAbrirCaja,
+  onOpenCustomLabel,
   ...props
 }) => {
   const location = useLocation();
@@ -95,7 +99,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       title: 'Historial',
       url: '/pos/historial',
       icon: Receipt,
-      description: 'Auditoría y tickets de venta',
+      description: 'Auditoría y comprobantes de venta',
     },
     {
       title: 'Inventario',
@@ -117,6 +121,12 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             url: '/usuarios',
             icon: Users,
             description: 'Operadores, roles y PINs',
+          },
+          {
+            title: 'Impresión',
+            url: '/impresion',
+            icon: Printer,
+            description: 'Impresoras térmicas y cabecera',
           },
         ]
       : []),
@@ -186,6 +196,19 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   >
                     <Plus strokeWidth={1.75} className="size-4 text-foreground shrink-0" />
                     <span>Nuevo Ticket</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+
+              {onOpenCustomLabel && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    tooltip="Imprimir Etiqueta QR personalizada"
+                    onClick={onOpenCustomLabel}
+                    className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors duration-150"
+                  >
+                    <QrCode strokeWidth={1.75} className="size-4 text-foreground shrink-0" />
+                    <span>Etiqueta QR</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               )}

@@ -13,6 +13,11 @@ import { adjuntosRoutes } from "./modules/adjuntos/index.ts";
 import { createAuthRoutes, createRequireAuth } from "./modules/auth/index.ts";
 import { clientesRoutes } from "./modules/clientes/index.ts";
 import { corteCajaRoutes } from "./modules/corte-caja/index.ts";
+import {
+  createImpresionRoutes,
+  impresionRoutes,
+  type ImpresionServiceOptions,
+} from "./modules/impresion/index.ts";
 import { inventarioRoutes } from "./modules/inventario/index.ts";
 import { posRoutes } from "./modules/pos/index.ts";
 import { tallerRoutes } from "./modules/taller/index.ts";
@@ -29,6 +34,7 @@ export interface ServerAppOptions {
   version?: string;
   isLoopbackRequest?: (c: Context<AppEnv>) => boolean;
   onShutdown?: () => void | Promise<void>;
+  impresion?: ImpresionServiceOptions;
 }
 
 function verifyBearerToken(authHeader: string | undefined, expectedToken: string): boolean {
@@ -115,6 +121,7 @@ export function createServerApp(options: ServerAppOptions = {}): Hono<AppEnv> {
   app.use("/api/taller/*", requireAuthMiddleware);
   app.use("/api/pos/*", requireAuthMiddleware);
   app.use("/api/corte-caja/*", requireAuthMiddleware);
+  app.use("/api/impresion/*", requireAuthMiddleware);
   app.use("/api/upload/*", requireAuthMiddleware);
 
   // Servir archivos estáticos subidos localmente (fotografías, audios y videos de tickets con soporte Range)
@@ -192,6 +199,10 @@ export function createServerApp(options: ServerAppOptions = {}): Hono<AppEnv> {
   app.route("/api/taller", tallerRoutes);
   app.route("/api/pos", posRoutes);
   app.route("/api/corte-caja", corteCajaRoutes);
+  app.route(
+    "/api/impresion",
+    options.impresion ? createImpresionRoutes(options.impresion) : impresionRoutes
+  );
   app.route("/api/upload", adjuntosRoutes);
   app.route("/api/whatsapp", whatsappRoutes);
 
@@ -253,6 +264,7 @@ export function createServerApp(options: ServerAppOptions = {}): Hono<AppEnv> {
           "/api/taller",
           "/api/pos",
           "/api/corte-caja",
+          "/api/impresion",
           "/api/upload",
           "/api/whatsapp",
         ],

@@ -46,3 +46,13 @@ export class TooManyRequestsError extends AppError {
     super(message, 429, details);
   }
 }
+
+export class PrinterError extends AppError {
+  constructor(
+    message = "Error al comunicarse con la impresora",
+    statusCode: 502 | 503 = 502,
+    details?: unknown
+  ) {
+    super(message, statusCode, details);
+  }
+}

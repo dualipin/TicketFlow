@@ -46,3 +46,14 @@ _Avoid_: Cuenta, comprador
 **Usuario**:
 Operador interno del taller (`ADMIN`, `TECNICO`, `MOSTRADOR`) que ejecuta acciones auditables en el sistema.
 _Avoid_: Cuenta, empleado, perfil
+
+**Comprobante**:
+Documento térmico impreso en formato ESC/POS que respalda una `Venta`, un abono de `Ticket` o un cierre de `Corte de Caja`.
+_Avoid_: Ticket de venta, recibo, factura
+
+**Etiqueta**:
+Pieza térmica adhesiva con código QR e información clave generada en ZPL para identificar un `Ticket`, una `Variación` o contenido libre personalizado.
+_Avoid_: Calcomanía, sticker
+
+**Impresora**:
+Periférico térmico registrado en TicketFlow bajo un rol operativo (`COMPROBANTES` o `ETIQUETAS`) y un transporte físico (`WINDOWS_SPOOLER` o `TCP_RAW`).

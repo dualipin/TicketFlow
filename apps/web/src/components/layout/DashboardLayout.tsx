@@ -5,10 +5,12 @@ import { AppSidebar } from './AppSidebar.tsx';
 import { SiteHeader } from './SiteHeader.tsx';
 import { AbrirCajaModal } from '../corte-caja/AbrirCajaModal.tsx';
 import { CreateTicketModal } from '../tickets/CreateTicketModal.tsx';
+import { CustomLabelDialog } from '../impresion/CustomLabelDialog.tsx';
 
 export const DashboardLayout: React.FC = () => {
   const [isAbrirCajaModalOpen, setIsAbrirCajaModalOpen] = useState(false);
   const [isCreateTicketModalOpen, setIsCreateTicketModalOpen] = useState(false);
+  const [isCustomLabelOpen, setIsCustomLabelOpen] = useState(false);
 
   return (
     <SidebarProvider
@@ -26,6 +28,7 @@ export const DashboardLayout: React.FC = () => {
         variant="inset"
         onOpenCreateTicket={() => setIsCreateTicketModalOpen(true)}
         onOpenAbrirCaja={() => setIsAbrirCajaModalOpen(true)}
+        onOpenCustomLabel={() => setIsCustomLabelOpen(true)}
       />
 
       {/* 2. Floating Inset Content Canvas */}
@@ -50,6 +53,11 @@ export const DashboardLayout: React.FC = () => {
       <CreateTicketModal
         isOpen={isCreateTicketModalOpen}
         onClose={() => setIsCreateTicketModalOpen(false)}
+      />
+
+      <CustomLabelDialog
+        open={isCustomLabelOpen}
+        onOpenChange={setIsCustomLabelOpen}
       />
     </SidebarProvider>
   );

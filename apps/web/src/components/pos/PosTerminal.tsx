@@ -4,10 +4,16 @@ import { useCategorias, useProductos } from '../../queries/inventario/queries.ts
 import { useCorteActivo } from '../../queries/corte-caja/queries.ts';
 import { useClientes } from '../../queries/clientes/queries.ts';
 import { useCreateVenta } from '../../queries/pos/mutations.ts';
+import {
+  selectImpresoraPorRol,
+  useImpresoras,
+  usePrintComprobanteVenta,
+} from '../../queries/impresion/index.ts';
 import type {
   CartItem,
   Cliente,
   MetodoPagoVenta,
+  OpcionesComprobante,
   ProductoWithDetails,
   VariacionWithProducto,
 } from '../../api/types.ts';
@@ -46,7 +52,9 @@ export const PosTerminal: React.FC = () => {
   const { data: categorias } = useCategorias();
   const { data: productos, isLoading: isLoadingProductos } = useProductos({ activo: 1 });
   const { data: clientes } = useClientes();
+  const { data: impresoras } = useImpresoras();
   const createVenta = useCreateVenta();
+  const printComprobante = usePrintComprobanteVenta();
 
   // Estados de control de modales
   const [isAbrirCajaOpen, setIsAbrirCajaOpen] = useState(false);
@@ -409,6 +417,49 @@ export const PosTerminal: React.FC = () => {
         toast.success(`Venta #${res.venta.id} completada`, {
           description: `Total: $${res.venta.total.toFixed(2)} (${res.venta.metodoPago})`,
         });
+
+        const impresoraComprobantes = selectImpresoraPorRol(
+          impresoras,
+          'COMPROBANTES'
+        );
+        const compOpts = impresoraComprobantes?.opciones as
+          | OpcionesComprobante
+          | undefined;
+
+        if (impresoraComprobantes && compOpts?.autoImprimirVenta) {
+          const printPayload =
+            metodoPago === 'EFECTIVO'
+              ? {
+                  montoRecibido: efectivoSnapshot,
+                  cambio: cambioSnapshot,
+                }
+              : {};
+
+          const triggerAutoPrint = () => {
+            printComprobante.mutate(
+              {
+                ventaId: res.venta.id,
+                payload: printPayload,
+              },
+              {
+                onError: (printErr) => {
+                  toast.error('No se pudo imprimir el comprobante', {
+                    description:
+                      printErr instanceof Error
+                        ? printErr.message
+                        : 'Verifica la impresora.',
+                    action: {
+                      label: 'Reintentar',
+                      onClick: triggerAutoPrint,
+                    },
+                  });
+                },
+              }
+            );
+          };
+
+          triggerAutoPrint();
+        }
       },
       onError: (err: any) => {
         const msg = err?.message || 'Error al procesar la venta.';

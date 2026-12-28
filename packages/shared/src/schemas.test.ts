@@ -3,12 +3,21 @@ import {
   abrirCorteSchema,
   addBitacoraSchema,
   cerrarCorteSchema,
+  createImpresoraSchema,
   createProductoSchema,
   createTicketSchema,
   createUsuarioSchema,
   createVentaSchema,
+  discoverImpresorasRedQuerySchema,
   loginPinSchema,
+  opcionesComprobanteSchema,
+  opcionesEtiquetaSchema,
+  printComprobanteVentaSchema,
+  printEtiquetaPersonalizadaSchema,
+  printEtiquetaTicketSchema,
+  printEtiquetaVariacionSchema,
   registerPagoSchema,
+  updateConfiguracionNegocioSchema,
   updateTicketCostoSchema,
   updateTicketEstadoSchema,
   updateUsuarioSchema,
@@ -163,6 +172,208 @@ describe("@ticketflow/shared Zod schemas", () => {
 
       expect(cerrarCorteSchema.safeParse({}).success).toBe(false);
       expect(cerrarCorteSchema.safeParse({ montoReal: 500 }).success).toBe(true);
+    });
+  });
+
+  describe("impresion schemas", () => {
+    it("accepts valid EPSON TM-T20III and Ribetec RT-420ME printer payloads with defaults", () => {
+      const epson = createImpresoraSchema.safeParse({
+        nombre: "Caja Principal",
+        rol: "COMPROBANTES",
+        modeloPerfil: "EPSON_TM_T20III",
+        protocolo: "ESC_POS",
+        transporte: "WINDOWS_SPOOLER",
+        destino: "EPSON TM-T20III Receipt",
+      });
+      expect(epson.success).toBe(true);
+      if (epson.success) {
+        expect(epson.data.puertoTcp).toBe(9100);
+        expect(epson.data.esPredeterminada).toBe(false);
+        expect(epson.data.activa).toBe(true);
+      }
+
+      const ribetec = createImpresoraSchema.safeParse({
+        nombre: "Etiquetas Taller",
+        rol: "ETIQUETAS",
+        modeloPerfil: "RIBETEC_RT420ME",
+        protocolo: "ZPL",
+        transporte: "TCP_RAW",
+        destino: "192.168.1.50",
+        puertoTcp: 9100,
+        esPredeterminada: true,
+        opciones: { anchoMm: 50, altoMm: 25 },
+      });
+      expect(ribetec.success).toBe(true);
+    });
+
+    it("rejects mismatched rol/protocolo/perfil, invalid anchoMm, and out-of-range TCP ports", () => {
+      const mismatchProtocol = createImpresoraSchema.safeParse({
+        nombre: "Inválida",
+        rol: "COMPROBANTES",
+        modeloPerfil: "EPSON_TM_T20III",
+        protocolo: "ZPL",
+        transporte: "TCP_RAW",
+        destino: "192.168.1.50",
+      });
+      expect(mismatchProtocol.success).toBe(false);
+
+      const mismatchProfile = createImpresoraSchema.safeParse({
+        nombre: "Inválida Perfil",
+        rol: "COMPROBANTES",
+        modeloPerfil: "RIBETEC_RT420ME",
+        protocolo: "ESC_POS",
+        transporte: "TCP_RAW",
+        destino: "192.168.1.50",
+      });
+      expect(mismatchProfile.success).toBe(false);
+
+      const anchoExcedido = createImpresoraSchema.safeParse({
+        nombre: "Etiquetas",
+        rol: "ETIQUETAS",
+        modeloPerfil: "RIBETEC_RT420ME",
+        protocolo: "ZPL",
+        transporte: "TCP_RAW",
+        destino: "192.168.1.50",
+        opciones: { anchoMm: 120 },
+      });
+      expect(anchoExcedido.success).toBe(false);
+
+      const puertoInvalido = createImpresoraSchema.safeParse({
+        nombre: "Etiquetas",
+        rol: "ETIQUETAS",
+        modeloPerfil: "RIBETEC_RT420ME",
+        protocolo: "ZPL",
+        transporte: "TCP_RAW",
+        destino: "192.168.1.50",
+        puertoTcp: 70000,
+      });
+      expect(puertoInvalido.success).toBe(false);
+    });
+
+    it("applies defaults for opcionesComprobanteSchema and opcionesEtiquetaSchema", () => {
+      const comp = opcionesComprobanteSchema.parse({});
+      expect(comp.anchoPapelMm).toBe(80);
+      expect(comp.corteParcial).toBe(true);
+      expect(comp.abrirCajonEfectivo).toBe(false);
+      expect(comp.autoImprimirVenta).toBe(false);
+
+      const etiq = opcionesEtiquetaSchema.parse({});
+      expect(etiq.anchoMm).toBe(50);
+      expect(etiq.altoMm).toBe(25);
+      expect(etiq.dpi).toBe(203);
+      expect(etiq.autoImprimirTicket).toBe(false);
+    });
+
+    it("validates updateConfiguracionNegocioSchema with and without 1-bit raster logo", () => {
+      const sinLogo = updateConfiguracionNegocioSchema.safeParse({
+        nombreComercial: "Taller Central",
+        direccion: "  ",
+        urlPortalPublico: "",
+      });
+      expect(sinLogo.success).toBe(true);
+      if (sinLogo.success) {
+        expect(sinLogo.data.direccion).toBeNull();
+        expect(sinLogo.data.urlPortalPublico).toBeNull();
+      }
+
+      // 8x2 dots => (8/8)*2 = 2 bytes => "AP8=" en base64
+      const conLogoValido = updateConfiguracionNegocioSchema.safeParse({
+        nombreComercial: "Taller Central",
+        logoRasterBase64: "AP8=",
+        logoAnchoDots: 8,
+        logoAltoDots: 2,
+      });
+      expect(conLogoValido.success).toBe(true);
+
+      const conLogoIncompleto = updateConfiguracionNegocioSchema.safeParse({
+        nombreComercial: "Taller Central",
+        logoRasterBase64: "AP8=",
+      });
+      expect(conLogoIncompleto.success).toBe(false);
+
+      const conAnchoNoMultiplo8 = updateConfiguracionNegocioSchema.safeParse({
+        nombreComercial: "Taller Central",
+        logoRasterBase64: "AP8=",
+        logoAnchoDots: 10,
+        logoAltoDots: 2,
+      });
+      expect(conAnchoNoMultiplo8.success).toBe(false);
+
+      const conBytesInconsistentes = updateConfiguracionNegocioSchema.safeParse({
+        nombreComercial: "Taller Central",
+        logoRasterBase64: "AP8=",
+        logoAnchoDots: 16,
+        logoAltoDots: 2,
+      });
+      expect(conBytesInconsistentes.success).toBe(false);
+    });
+
+    it("validates print job schemas and enforces copy and line limits", () => {
+      expect(printComprobanteVentaSchema.parse({}).copias).toBe(1);
+      expect(printComprobanteVentaSchema.safeParse({ copias: 0 }).success).toBe(false);
+      expect(printEtiquetaTicketSchema.parse({}).copias).toBe(1);
+      expect(printEtiquetaVariacionSchema.parse({}).incluirPrecio).toBe(true);
+
+      expect(
+        printEtiquetaPersonalizadaSchema.safeParse({ qrContenido: "   " }).success
+      ).toBe(false);
+      expect(
+        printEtiquetaPersonalizadaSchema.safeParse({
+          qrContenido: "https://ticketflow.local",
+          lineas: ["1", "2", "3", "4", "5", "6"],
+        }).success
+      ).toBe(false);
+      expect(
+        printEtiquetaPersonalizadaSchema.safeParse({
+          qrContenido: "WIFI:S:Taller;T:WPA;P:1234;;",
+          titulo: "Wi-Fi Clientes",
+          lineas: ["Red: Taller"],
+          copias: 2,
+        }).success
+      ).toBe(true);
+    });
+
+    it("validates discoverImpresorasRedQuerySchema with RFC1918 CIDRs and port bounds", () => {
+      expect(discoverImpresorasRedQuerySchema.parse({})).toEqual({
+        puerto: 9100,
+        subred: undefined,
+      });
+
+      expect(
+        discoverImpresorasRedQuerySchema.parse({ subred: "   ", puerto: "9101" })
+      ).toEqual({
+        puerto: 9101,
+        subred: undefined,
+      });
+
+      for (const validCidr of [
+        "192.168.1.0/24",
+        "10.0.5.0/28",
+        "172.16.10.0/24",
+        "172.31.255.0/30",
+      ]) {
+        const res = discoverImpresorasRedQuerySchema.safeParse({ subred: validCidr });
+        expect(res.success).toBe(true);
+      }
+
+      for (const invalidCidr of [
+        "8.8.8.0/24",
+        "172.32.0.0/24",
+        "172.15.0.0/24",
+        "127.0.0.0/24",
+        "169.254.1.0/24",
+        "192.168.0.0/16",
+        "192.168.1.0/31",
+        "192.168.1.1/32",
+        "192.168.1.0",
+        "abc/24",
+      ]) {
+        const res = discoverImpresorasRedQuerySchema.safeParse({ subred: invalidCidr });
+        expect(res.success).toBe(false);
+      }
+
+      expect(discoverImpresorasRedQuerySchema.safeParse({ puerto: 0 }).success).toBe(false);
+      expect(discoverImpresorasRedQuerySchema.safeParse({ puerto: 65536 }).success).toBe(false);
     });
   });
 });

@@ -6,6 +6,7 @@ import { VentasHistorial } from './components/pos/VentasHistorial.tsx';
 import { CorteCajaView } from './components/corte-caja/CorteCajaView.tsx';
 import { InventarioView } from './components/inventario/InventarioView.tsx';
 import { UsuariosView } from './components/usuarios/UsuariosView.tsx';
+import { ImpresionSettingsView } from './components/impresion/ImpresionSettingsView.tsx';
 import { LockScreen } from './components/auth/LockScreen.tsx';
 import { useAuth } from './lib/auth-context.tsx';
 import { Spinner } from './components/ui/spinner.tsx';
@@ -46,6 +47,16 @@ export function App() {
             element={
               currentUser.rol === 'ADMIN' ? (
                 <UsuariosView />
+              ) : (
+                <Navigate to="/taller" replace />
+              )
+            }
+          />
+          <Route
+            path="/impresion"
+            element={
+              currentUser.rol === 'ADMIN' ? (
+                <ImpresionSettingsView />
               ) : (
                 <Navigate to="/taller" replace />
               )

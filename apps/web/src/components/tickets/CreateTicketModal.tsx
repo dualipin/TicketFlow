@@ -4,6 +4,11 @@ import {
   useDeleteTicketAdjunto,
 } from '../../queries/tickets/mutations.ts';
 import { useClientes } from '../../queries/clientes/queries.ts';
+import {
+  selectImpresoraPorRol,
+  useImpresoras,
+  usePrintEtiquetaTicket,
+} from '../../queries/impresion/index.ts';
 import { TicketMediaCapture } from './TicketMediaCapture.tsx';
 import { Button } from '../ui/button.tsx';
 import { Input } from '../ui/input.tsx';
@@ -30,7 +35,7 @@ import { Alert, AlertDescription } from '../ui/alert.tsx';
 import { Spinner } from '../ui/spinner.tsx';
 import { toast } from 'sonner';
 import { Check } from 'lucide-react';
-import type { TicketAdjunto } from '../../api/types.ts';
+import type { OpcionesEtiqueta, TicketAdjunto } from '../../api/types.ts';
 
 interface CreateTicketModalProps {
   isOpen: boolean;
@@ -46,6 +51,8 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
   const createTicket = useCreateTicket();
   const deleteAdjunto = useDeleteTicketAdjunto();
   const { data: existingClientes } = useClientes();
+  const { data: impresoras } = useImpresoras();
+  const printEtiqueta = usePrintEtiquetaTicket();
 
   const [useExistingClient, setUseExistingClient] = useState(false);
   const [selectedClienteId, setSelectedClienteId] = useState<number | undefined>();
@@ -103,6 +110,41 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
           toast.success('Orden creada con éxito', {
             description: `Folio ${newTicket.folio} - ${newTicket.dispositivo}`,
           });
+
+          const impresoraEtiquetas = selectImpresoraPorRol(
+            impresoras,
+            'ETIQUETAS'
+          );
+          const etiqOpts = impresoraEtiquetas?.opciones as
+            | OpcionesEtiqueta
+            | undefined;
+
+          if (impresoraEtiquetas && etiqOpts?.autoImprimirTicket) {
+            const triggerAutoLabel = () => {
+              printEtiqueta.mutate(
+                {
+                  ticketId: newTicket.id,
+                  payload: { copias: 1 },
+                },
+                {
+                  onError: (printErr) => {
+                    toast.error('No se pudo imprimir la etiqueta del ticket', {
+                      description:
+                        printErr instanceof Error
+                          ? printErr.message
+                          : 'Verifica la impresora.',
+                      action: {
+                        label: 'Reintentar',
+                        onClick: triggerAutoLabel,
+                      },
+                    });
+                  },
+                }
+              );
+            };
+            triggerAutoLabel();
+          }
+
           resetForm();
           onClose();
           onCreated?.(newTicket.id);

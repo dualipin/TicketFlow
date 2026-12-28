@@ -2,6 +2,11 @@ import React, { useState } from 'react';
 import type { CorteCaja, CorteCajaActivo } from '../../api/types.ts';
 import { useCorteActivo, useCortes } from '../../queries/corte-caja/queries.ts';
 import { useCerrarCorte } from '../../queries/corte-caja/mutations.ts';
+import {
+  selectImpresoraPorRol,
+  useAbrirCajon,
+  useImpresoras,
+} from '../../queries/impresion/index.ts';
 import { useAuth } from '../../lib/auth-context.tsx';
 import { AbrirCajaModal } from './AbrirCajaModal.tsx';
 import { ArqueoCajaForm } from './ArqueoCajaForm.tsx';
@@ -40,6 +45,7 @@ import {
   Eye,
   EyeOff,
   ShieldCheck,
+  Inbox,
 } from 'lucide-react';
 
 export const CorteCajaView: React.FC = () => {
@@ -48,7 +54,27 @@ export const CorteCajaView: React.FC = () => {
 
   const { data: corteActivoData, isLoading: isLoadingActivo } = useCorteActivo();
   const { data: cortesHistory, isLoading: isLoadingHistory } = useCortes();
+  const { data: impresoras } = useImpresoras();
   const cerrarCorte = useCerrarCorte();
+  const abrirCajon = useAbrirCajon();
+  const impresoraComprobantes = selectImpresoraPorRol(
+    impresoras,
+    'COMPROBANTES'
+  );
+
+  const handleAbrirCajon = () => {
+    abrirCajon.mutate(undefined, {
+      onSuccess: (res) => {
+        toast.success(res.mensaje);
+      },
+      onError: (err) => {
+        toast.error('No se pudo abrir el cajón', {
+          description:
+            err instanceof Error ? err.message : 'Verifica la impresora.',
+        });
+      },
+    });
+  };
 
   // Modales
   const [isAbrirModalOpen, setIsAbrirModalOpen] = useState(false);
@@ -144,16 +170,35 @@ export const CorteCajaView: React.FC = () => {
           </p>
         </div>
 
-        {!activo && (
-          <Button
-            size="sm"
-            onClick={() => setIsAbrirModalOpen(true)}
-            className="gap-1.5"
-          >
-            <Plus data-icon="inline-start" />
-            <span>Abrir Nuevo Turno</span>
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {impresoraComprobantes && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleAbrirCajon}
+              disabled={abrirCajon.isPending}
+              className="gap-1.5"
+            >
+              {abrirCajon.isPending ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <Inbox data-icon="inline-start" />
+              )}
+              <span>Abrir Cajón</span>
+            </Button>
+          )}
+          {!activo && (
+            <Button
+              size="sm"
+              onClick={() => setIsAbrirModalOpen(true)}
+              className="gap-1.5"
+            >
+              <Plus data-icon="inline-start" />
+              <span>Abrir Nuevo Turno</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {cierreSuccessMsg && (

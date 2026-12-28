@@ -1,6 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { useProductos, useCategorias } from '../../queries/inventario/queries.ts';
 import { useReactivarProducto } from '../../queries/inventario/mutations.ts';
+import {
+  selectImpresoraPorRol,
+  useImpresoras,
+  usePrintEtiquetaVariacion,
+} from '../../queries/impresion/index.ts';
 import { CreateProductoModal } from './CreateProductoModal.tsx';
 import { EditProductoModal } from './EditProductoModal.tsx';
 import { ConfirmDeleteDialog } from './ConfirmDeleteDialog.tsx';
@@ -24,6 +29,13 @@ import {
   SelectValue,
 } from '../ui/select.tsx';
 import { Skeleton } from '../ui/skeleton.tsx';
+import { Switch } from '../ui/switch.tsx';
+import { Spinner } from '../ui/spinner.tsx';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '../ui/popover.tsx';
 import { toast } from 'sonner';
 import {
   Package,
@@ -39,6 +51,8 @@ import {
   Pencil,
   Trash2,
   RotateCcw,
+  QrCode,
+  Printer,
 } from 'lucide-react';
 import type { ProductoWithDetails } from '../../api/types.ts';
 
@@ -57,6 +71,11 @@ export const InventarioView: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingProducto, setEditingProducto] = useState<ProductoWithDetails | null>(null);
   const [deletingProducto, setDeletingProducto] = useState<ProductoWithDetails | null>(null);
+
+  const { data: impresoras } = useImpresoras();
+  const hasEtiquetaPrinter = Boolean(
+    selectImpresoraPorRol(impresoras, 'ETIQUETAS')
+  );
 
   const [searchQuery, setSearchQuery] = useState('');
   const [tipoFilter, setTipoFilter] = useState<'ALL' | '0' | '1'>('ALL');
@@ -395,7 +414,7 @@ export const InventarioView: React.FC = () => {
                                     {v.nombre}
                                   </span>
                                 </div>
-                                <div className="flex items-center gap-2 shrink-0 font-mono">
+                                <div className="flex items-center gap-1.5 shrink-0 font-mono">
                                   <span className="text-foreground font-medium">
                                     ${v.precioBase.toFixed(2)}
                                   </span>
@@ -404,6 +423,11 @@ export const InventarioView: React.FC = () => {
                                       ({v.stock} uds)
                                     </span>
                                   )}
+                                  <VariacionLabelPopover
+                                    variacionId={v.id}
+                                    sku={v.codigo}
+                                    disabled={!hasEtiquetaPrinter}
+                                  />
                                 </div>
                               </div>
                             );
@@ -513,5 +537,139 @@ export const InventarioView: React.FC = () => {
         producto={deletingProducto}
       />
     </div>
+  );
+};
+
+interface VariacionLabelPopoverProps {
+  variacionId: number;
+  sku: string;
+  disabled: boolean;
+}
+
+const VariacionLabelPopover: React.FC<VariacionLabelPopoverProps> = ({
+  variacionId,
+  sku,
+  disabled,
+}) => {
+  const [open, setOpen] = useState(false);
+  const [copias, setCopias] = useState('1');
+  const [incluirPrecio, setIncluirPrecio] = useState(true);
+  const printEtiqueta = usePrintEtiquetaVariacion();
+
+  const handlePrint = () => {
+    const parsedCopias = Math.max(
+      1,
+      Math.min(50, Number.parseInt(copias, 10) || 1)
+    );
+    const executePrint = () => {
+      printEtiqueta.mutate(
+        {
+          variacionId,
+          payload: {
+            copias: parsedCopias,
+            incluirPrecio,
+          },
+        },
+        {
+          onSuccess: (res) => {
+            toast.success(res.mensaje);
+            setOpen(false);
+          },
+          onError: (err) => {
+            toast.error(`No se pudo imprimir etiqueta de ${sku}`, {
+              description:
+                err instanceof Error ? err.message : 'Verifica la impresora.',
+              action: {
+                label: 'Reintentar',
+                onClick: executePrint,
+              },
+            });
+          },
+        }
+      );
+    };
+    executePrint();
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={disabled}
+            title={
+              disabled
+                ? 'Sin impresora de etiquetas configurada'
+                : 'Imprimir Etiqueta ZPL'
+            }
+            aria-label={`Imprimir etiqueta de ${sku}`}
+            className="size-6 text-muted-foreground hover:text-foreground"
+          />
+        }
+      >
+        <QrCode className="size-3.5" />
+      </PopoverTrigger>
+      <PopoverContent className="w-64 p-3 flex flex-col gap-3" align="end">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-xs font-medium text-foreground">
+            Etiqueta SKU: <span className="font-mono">{sku}</span>
+          </span>
+          <span className="text-xs text-muted-foreground">
+            Copias para imprimir en ZPL.
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1">
+          {[1, 2, 5, 10].map((n) => (
+            <Button
+              key={n}
+              type="button"
+              variant={Number(copias) === n ? 'default' : 'outline'}
+              size="sm"
+              className="flex-1 px-1.5 font-mono text-xs"
+              onClick={() => setCopias(String(n))}
+            >
+              {n}
+            </Button>
+          ))}
+          <Input
+            type="number"
+            min={1}
+            max={50}
+            value={copias}
+            onChange={(e) => setCopias(e.target.value)}
+            aria-label="Cantidad de copias"
+            className="w-14 h-8 font-mono text-center text-xs"
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-foreground">Incluir precio</span>
+          <Switch
+            size="sm"
+            checked={incluirPrecio}
+            onCheckedChange={setIncluirPrecio}
+          />
+        </div>
+
+        <Button
+          type="button"
+          size="sm"
+          disabled={printEtiqueta.isPending}
+          onClick={handlePrint}
+          className="w-full"
+        >
+          {printEtiqueta.isPending ? (
+            <Spinner data-icon="inline-start" />
+          ) : (
+            <Printer data-icon="inline-start" />
+          )}
+          <span>Imprimir</span>
+        </Button>
+      </PopoverContent>
+    </Popover>
   );
 };

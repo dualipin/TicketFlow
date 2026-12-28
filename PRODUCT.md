@@ -23,7 +23,7 @@ A diferencia de los sistemas POS genéricos de retail que carecen de trazabilida
 ## Operating Context
 
 - **Entorno de trabajo:** Mostrador comercial y mesas de taller con operación intensiva, cambios rápidos de operador durante el día mediante bloqueo de pantalla por PIN (`LockScreen`).
-- **Dispositivos y periféricos:** Uso preferente en equipos de escritorio y laptops, lectores de códigos de barras USB/Bluetooth y teclados mecánicos o numéricos.
+- **Dispositivos y periféricos:** Uso preferente en equipos de escritorio y laptops, lectores de códigos de barras USB/Bluetooth, teclados mecánicos o numéricos, e impresoras térmicas de `Comprobante`s (ESC/POS con cajón de dinero RJ12, p. ej. EPSON TM-T20III Receipt) y de `Etiqueta`s con QR (ZPL, p. ej. Ribetec RT-420ME).
 - **Rituales operativos:** Apertura obligatoria de Corte de Caja con balance inicial, Arqueo y cierre de caja, registro de clientes al recibir tickets o ventas, y consulta rápida de historial de tickets.
 
 ## Capabilities and Constraints

@@ -10,9 +10,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
+import { readMigrationFiles } from "drizzle-orm/migrator";
 import {
   Cliente,
+  ConfiguracionNegocio,
   CorteCaja,
+  Impresora,
   Producto,
   Ticket,
   Usuario,
@@ -136,6 +139,32 @@ describe("@ticketflow/db paths and SQLite connection", () => {
       expect(await tempDb.select().from(Ticket)).toHaveLength(0);
       expect(await tempDb.select().from(CorteCaja)).toHaveLength(0);
 
+      // 2b. Verify Impresora & ConfiguracionNegocio tables and defaults
+      const insertedPrinter = tempDb
+        .insert(Impresora)
+        .values({
+          nombre: "Etiquetas Taller",
+          rol: "ETIQUETAS",
+          modeloPerfil: "RIBETEC_RT420ME",
+          protocolo: "ZPL",
+          transporte: "TCP_RAW",
+          destino: "192.168.1.50",
+        })
+        .returning()
+        .get();
+      expect(insertedPrinter.puertoTcp).toBe(9100);
+      expect(insertedPrinter.activa).toBe(1);
+      expect(insertedPrinter.esPredeterminada).toBe(0);
+      expect(insertedPrinter.opcionesJson).toBe("{}");
+
+      const insertedNegocio = tempDb
+        .insert(ConfiguracionNegocio)
+        .values({ id: 1 })
+        .returning()
+        .get();
+      expect(insertedNegocio.id).toBe(1);
+      expect(insertedNegocio.nombreComercial).toBe("TicketFlow");
+
       // 3. Second run with no pending migrations returns up-to-date without extra backup
       const secondRun = runStartupMigrations({
         appVersion: "0.1.0",
@@ -148,6 +177,9 @@ describe("@ticketflow/db paths and SQLite connection", () => {
       expect(existsSync(backupsDir)).toBe(false);
 
       // 4. Simulate pending migration (journal with an extra migration) -> triggers backup first
+      const existingMigrations = readMigrationFiles({
+        migrationsFolder: path.resolve(import.meta.dir, "..", "drizzle"),
+      });
       const journalRun = runStartupMigrations({
         appVersion: "0.1.1",
         database: tempDb,
@@ -155,14 +187,14 @@ describe("@ticketflow/db paths and SQLite connection", () => {
         databasePath: tempDbPath,
         backupsDir,
         migrationsJournal: [
-          {
-            name: "20261226215308_init",
-            timestamp: Date.UTC(2026, 11, 26, 21, 53, 8),
+          ...existingMigrations.map((m, idx) => ({
+            name: `existing_${idx}`,
+            timestamp: m.folderMillis,
             sql: "SELECT 1;",
-          },
+          })),
           {
-            name: "20261226220000_test_noop",
-            timestamp: Date.UTC(2026, 11, 26, 22, 0, 0),
+            name: "20990101000000_test_noop",
+            timestamp: Date.UTC(2099, 0, 1, 0, 0, 0),
             sql: "SELECT 1;",
           },
         ],

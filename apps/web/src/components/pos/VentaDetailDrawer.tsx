@@ -1,5 +1,11 @@
 import React from 'react';
+import { toast } from 'sonner';
 import { useVenta } from '../../queries/pos/queries.ts';
+import {
+  selectImpresoraPorRol,
+  useImpresoras,
+  usePrintComprobanteVenta,
+} from '../../queries/impresion/index.ts';
 import {
   Sheet,
   SheetContent,
@@ -8,8 +14,9 @@ import {
   SheetDescription,
 } from '../ui/sheet.tsx';
 import { Badge } from '../ui/badge.tsx';
+import { Button } from '../ui/button.tsx';
 import { Spinner } from '../ui/spinner.tsx';
-import { Receipt, User, Clock, CreditCard, Package } from 'lucide-react';
+import { Receipt, User, Clock, CreditCard, Package, Printer } from 'lucide-react';
 
 interface VentaDetailDrawerProps {
   ventaId: number | null;
@@ -21,6 +28,40 @@ export const VentaDetailDrawer: React.FC<VentaDetailDrawerProps> = ({
   onClose,
 }) => {
   const { data: venta, isLoading, isError, error } = useVenta(ventaId ?? 0);
+  const { data: impresoras } = useImpresoras();
+  const printComprobante = usePrintComprobanteVenta();
+  const impresoraComprobantes = selectImpresoraPorRol(
+    impresoras,
+    'COMPROBANTES'
+  );
+
+  const handleReprint = () => {
+    if (!venta) return;
+    const executeReprint = () => {
+      printComprobante.mutate(
+        {
+          ventaId: venta.id,
+          payload: { abrirCajon: false },
+        },
+        {
+          onSuccess: (res) => {
+            toast.success(res.mensaje);
+          },
+          onError: (err) => {
+            toast.error('No se pudo reimprimir el comprobante', {
+              description:
+                err instanceof Error ? err.message : 'Verifica la impresora.',
+              action: {
+                label: 'Reintentar',
+                onClick: executeReprint,
+              },
+            });
+          },
+        }
+      );
+    };
+    executeReprint();
+  };
 
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return '-';
@@ -212,6 +253,21 @@ export const VentaDetailDrawer: React.FC<VentaDetailDrawerProps> = ({
                 <span className="font-semibold text-foreground">Notas:</span> {venta.notas}
               </div>
             )}
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleReprint}
+              disabled={printComprobante.isPending || !impresoraComprobantes}
+              className="w-full"
+            >
+              {printComprobante.isPending ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <Printer data-icon="inline-start" />
+              )}
+              <span>Reimprimir Comprobante</span>
+            </Button>
           </div>
         )}
       </SheetContent>

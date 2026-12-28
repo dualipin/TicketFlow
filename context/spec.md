@@ -86,6 +86,10 @@ Los campos exactos de tablas y contratos residen en [schema.ts](../packages/db/s
   - El middleware `requireAuth` valida firma, expiración y estado activo en SQLite por llave primaria (revocación inmediata al desactivar o cambiar rol); `requireAdmin` restringe `/api/auth/usuarios*` al rol `ADMIN`, impidiendo desactivar o degradar al último `ADMIN` activo y sin exponer hashes `pin` ni realizar borrado físico.
 - **WhatsApp (`/api/whatsapp`):**
   - `GET /api/whatsapp/consultar/:telefono` expone el estado de los Tickets del Cliente filtrando estrictamente `esPrivada === 0` (nunca expone notas privadas).
+- **Impresión Térmica (`/api/impresion` — Diseñado / Roadmap inmediato):**
+  - Centralizada en `apps/server` ([ADR-0006](../docs/adr/0006-server-side-raw-printing-zpl-escpos.md) y [docs/hardware/impresion.md](../docs/hardware/impresion.md)) sobre dos transportes RAW: `WINDOWS_SPOOLER` (vía `winspool.drv` con `bun:ffi`, sin addons C++ de npm) y `TCP_RAW` (puerto `9100`).
+  - Perfiles iniciales: **Ribetec RT-420ME** (`ETIQUETAS`, ZPL II, `203 DPI`, preset `50 × 25 mm`, plantillas de `Ticket`, `Variación` y `Etiqueta` personalizada libre) y **EPSON TM-T20III Receipt** (`COMPROBANTES`, ESC/POS, `80 mm` / `58 mm`, corte parcial `GS V`, cajón RJ12 `ESC p`, `Comprobante` de `Venta` inicial).
+  - Configuración persistida en SQLite (`Impresora`, `ConfiguracionNegocio`) administrada por `ADMIN` (`requireAdmin`) y ejecución estrictamente *best-effort* (un fallo de hardware nunca revierte una `Venta` ni un `Ticket`).
 
 ---
 
@@ -110,7 +114,7 @@ Los campos exactos de tablas y contratos residen en [schema.ts](../packages/db/s
   1. `ticketflow-server.exe` (`bun build --compile` con Hono + estáticos de `apps/web/dist` + SQLite WAL + `packages/whatsapp` basado en `@whiskeysockets/baileys` sin Chromium + anuncio mDNS `ticketflow.local`).
   2. `cloudflared.exe` (Cloudflare Tunnel configurado desde la UI).
 - **One-Click Update:** manifiesto `latest.json` firmado (GitHub Releases / Cloudflare R2) → apagado limpio de `ticketflow-server.exe` y `cloudflared.exe` → respaldo automático `backups/pre-vX.Y.Z.db` antes de migraciones → reinicio.
-- **Conectividad multi-dispositivo sin instaladores extra:** PC servidor vía Tauri/`localhost:3000`; PCs secundarias vía `http://ticketflow.local:3000` (PWA); iPhones de técnicos vía HTTPS (Cloudflare Tunnel) o LAN Wi-Fi subiendo evidencias comprimidas en navegador (`~250–350 KB`). Un instalador ligero `TicketFlow-Client-Setup.exe` solo se agregará si una caja secundaria exige hardware USB directo (impresora térmica silenciosa).
+- **Conectividad multi-dispositivo sin instaladores extra:** PC servidor vía Tauri/`localhost:3000`; PCs secundarias vía `http://ticketflow.local:3000` (PWA); iPhones de técnicos vía HTTPS (Cloudflare Tunnel) o LAN Wi-Fi subiendo evidencias comprimidas en navegador (`~250–350 KB`). La impresión térmica RAW se sirve centralizada desde `apps/server` para USB local y LAN ([ADR-0006](../docs/adr/0006-server-side-raw-printing-zpl-escpos.md)), por lo que un instalador ligero `TicketFlow-Client-Setup.exe` solo se agregará si una caja secundaria exige hardware USB dedicado no compartido en red.
 - **Backups nocturnos:** sincronización automatizada de `TICKETFLOW_DATA_DIR` / `data/` hacia **Google Drive**.
 - **Portal público de clientes (`apps/portal`):** consulta de estado de reparación compartiendo [DESIGN.md](../DESIGN.md) global y `@ticketflow/shared`.
 

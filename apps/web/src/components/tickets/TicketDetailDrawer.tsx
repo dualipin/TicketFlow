@@ -1,10 +1,16 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/utils.ts';
 import { useTicket } from '../../queries/tickets/queries.ts';
+import { toast } from 'sonner';
 import {
   useAddBitacoraNota,
   useUpdateTicketCosto,
 } from '../../queries/tickets/mutations.ts';
+import {
+  selectImpresoraPorRol,
+  useImpresoras,
+  usePrintEtiquetaTicket,
+} from '../../queries/impresion/index.ts';
 import { TicketStatusBadge } from './TicketStatusBadge.tsx';
 import { TicketStatusWorkflow } from './TicketStatusWorkflow.tsx';
 import { TicketMediaCapture } from './TicketMediaCapture.tsx';
@@ -14,6 +20,11 @@ import { Textarea } from '../ui/textarea.tsx';
 import { Separator } from '../ui/separator.tsx';
 import { Spinner } from '../ui/spinner.tsx';
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '../ui/popover.tsx';
+import {
   Sheet,
   SheetContent,
   SheetHeader,
@@ -22,7 +33,7 @@ import {
 import { Field } from '../ui/field.tsx';
 import { QueryLoadingState } from '../query-states/QueryLoadingState.tsx';
 import { QueryErrorState } from '../query-states/QueryErrorState.tsx';
-import { Send } from 'lucide-react';
+import { Printer, QrCode, Send } from 'lucide-react';
 
 interface TicketDetailDrawerProps {
   ticketId: number;
@@ -37,12 +48,50 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
 
   const addNotaMutation = useAddBitacoraNota();
   const updateCostoMutation = useUpdateTicketCosto();
+  const { data: impresoras } = useImpresoras();
+  const printEtiqueta = usePrintEtiquetaTicket();
+  const impresoraEtiquetas = selectImpresoraPorRol(impresoras, 'ETIQUETAS');
 
   const [newNotaText, setNewNotaText] = useState('');
   const [isEditingCosto, setIsEditingCosto] = useState(false);
   const [costoInput, setCostoInput] = useState('');
+  const [labelPopoverOpen, setLabelPopoverOpen] = useState(false);
+  const [labelCopias, setLabelCopias] = useState('1');
 
   const { data: ticket, isPending, isError, error, refetch } = ticketQuery;
+
+  const handlePrintEtiqueta = (copiasCount?: number) => {
+    if (!ticket) return;
+    const copias = Math.max(
+      1,
+      Math.min(20, copiasCount ?? (Number.parseInt(labelCopias, 10) || 1))
+    );
+    const executePrint = () => {
+      printEtiqueta.mutate(
+        {
+          ticketId: ticket.id,
+          payload: { copias },
+        },
+        {
+          onSuccess: (res) => {
+            toast.success(res.mensaje);
+            setLabelPopoverOpen(false);
+          },
+          onError: (err) => {
+            toast.error('No se pudo imprimir la etiqueta', {
+              description:
+                err instanceof Error ? err.message : 'Verifica la impresora.',
+              action: {
+                label: 'Reintentar',
+                onClick: executePrint,
+              },
+            });
+          },
+        }
+      );
+    };
+    executePrint();
+  };
 
   const handleAddNota = (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,11 +140,84 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
             </div>
 
             {ticket && (
-              <TicketStatusWorkflow
-                ticketId={ticket.id}
-                currentStatus={ticket.estado}
-                workshopOnly
-              />
+              <div className="flex items-center gap-2">
+                <Popover
+                  open={labelPopoverOpen}
+                  onOpenChange={setLabelPopoverOpen}
+                >
+                  <PopoverTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={!impresoraEtiquetas}
+                        title={
+                          impresoraEtiquetas
+                            ? 'Imprimir etiqueta ZPL'
+                            : 'Sin impresora de etiquetas configurada'
+                        }
+                      />
+                    }
+                  >
+                    <QrCode data-icon="inline-start" />
+                    <span>Etiqueta</span>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-60 p-3 flex flex-col gap-3" align="end">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-xs font-medium text-foreground">
+                        Imprimir Etiqueta ({ticket.folio})
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        Selecciona la cantidad de copias ZPL.
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {[1, 2, 3].map((n) => (
+                        <Button
+                          key={n}
+                          type="button"
+                          variant={Number(labelCopias) === n ? 'default' : 'outline'}
+                          size="sm"
+                          className="flex-1 font-mono"
+                          onClick={() => setLabelCopias(String(n))}
+                        >
+                          {n}
+                        </Button>
+                      ))}
+                      <Input
+                        type="number"
+                        min={1}
+                        max={20}
+                        value={labelCopias}
+                        onChange={(e) => setLabelCopias(e.target.value)}
+                        aria-label="Copias de etiqueta"
+                        className="w-16 h-8 font-mono text-center"
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={printEtiqueta.isPending}
+                      onClick={() => handlePrintEtiqueta()}
+                      className="w-full"
+                    >
+                      {printEtiqueta.isPending ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <Printer data-icon="inline-start" />
+                      )}
+                      <span>Imprimir Etiqueta</span>
+                    </Button>
+                  </PopoverContent>
+                </Popover>
+
+                <TicketStatusWorkflow
+                  ticketId={ticket.id}
+                  currentStatus={ticket.estado}
+                  workshopOnly
+                />
+              </div>
             )}
           </div>
         </SheetHeader>

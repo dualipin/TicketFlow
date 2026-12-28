@@ -8,6 +8,14 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 ## [Unreleased]
 
 ### Added
+- Descubrimiento automático de impresoras térmicas en red LAN (`GET /api/impresion/red/descubrir` para `ADMIN` y selector **Buscar en red LAN** en `ImpresoraFormDialog`) combinando escaneo TCP sin escritura en `:9100`, mDNS/DNS-SD y enriquecimiento con ARP/OUI, banner HTTP `:80`, reverse DNS y cruce con impresoras ya registradas.
+- ADR-0006 (`docs/adr/0006-server-side-raw-printing-zpl-escpos.md`), especificación técnica de impresión térmica en `docs/hardware/impresion.md` (Ribetec RT-420ME vía ZPL II y EPSON TM-T20III Receipt vía ESC/POS) y términos canónicos (`Comprobante`, `Etiqueta`, `Impresora`) en `GLOSSARY.md`.
+- Módulo completo de impresión térmica RAW en el monorepo:
+  - `@ticketflow/shared`: contratos, límites, capacidades por perfil y schemas Zod en `packages/shared/src/impresion.ts`.
+  - `@ticketflow/db`: tablas `Impresora` y `ConfiguracionNegocio` con migración versionada en `packages/db/drizzle/`.
+  - `@ticketflow/server`: `PrinterError` (`502`/`503`), transportes `WINDOWS_SPOOLER` (`bun:ffi` → `winspool.drv` sin addons nativos C++ de npm) y `TCP_RAW` (`:9100`), generadores `ZplBuilder` (`^CI28`, sanitización anti-inyección, QR para `Ticket`/`Variación`/libre) y `EscPosBuilder` (CP858 español, 80/58 mm, raster `GS v 0`, corte `GS V`, pulso RJ12 `ESC p`), y vertical slice `/api/impresion` con protección `requireAuth`/`requireAdmin`.
+  - `@ticketflow/web`: panel administrativo `/impresion` (solo `ADMIN`) con detección de colas de Windows, pruebas de impresión y conversor de logo monocromático 1-bit en `<canvas>`; modal global `CustomLabelDialog`; e integración *best-effort* con reintento en POS (`PosTerminal`, `PosSaleSuccessModal`, `VentaDetailDrawer`), `CorteCajaView` (*Abrir Cajón*), Taller (`TicketDetailDrawer`, `CreateTicketModal`) e Inventario (`InventarioView`).
+  - Validación de compilación y smoke test en el sidecar Windows (`ticketflow-server-x86_64-pc-windows-msvc.exe`).
 - Paquete interno `packages/shared` (`@ticketflow/shared`) como fuente única de verdad para schemas Zod, constantes de adjuntos y tipos de dominio entre servidor y clientes.
 - Paquete interno `packages/db` (`@ticketflow/db`) con esquema Drizzle ORM (`bun:sqlite` WAL), relaciones v2, seed idempotente, `drizzle.config.ts` y resolución unificada de rutas hacia `data/`.
 - Directorio centralizado `data/` en la raíz (`data/ticketflow.db` y `data/uploads/`) ignorado en git.

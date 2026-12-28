@@ -16,6 +16,7 @@ import {
   Coins,
   Boxes,
   Users,
+  Printer,
   Sun,
   Moon,
   Monitor,
@@ -41,7 +42,7 @@ const titles: Record<
   },
   '/pos/historial': {
     title: 'Historial de Ventas',
-    subtitle: 'Auditoría de tickets y transacciones',
+    subtitle: 'Auditoría de comprobantes y transacciones',
     icon: Receipt,
   },
   '/inventario': {
@@ -58,6 +59,11 @@ const titles: Record<
     title: 'Usuarios',
     subtitle: 'Operadores, roles y PINs de acceso',
     icon: Users,
+  },
+  '/impresion': {
+    title: 'Impresión Térmica',
+    subtitle: 'Impresoras de comprobantes, etiquetas QR y cabecera',
+    icon: Printer,
   },
 };
 

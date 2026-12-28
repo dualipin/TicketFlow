@@ -164,3 +164,33 @@ export const VentaDetalle = sqliteTable("VentaDetalle", {
   precioUnit: real("precioUnit").notNull().default(0),
   subtotal: real("subtotal").notNull().default(0),
 });
+
+// 6. Módulo de Impresión Térmica
+export const Impresora = sqliteTable("Impresora", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  nombre: text("nombre").notNull(),
+  rol: text("rol").notNull(),
+  modeloPerfil: text("modeloPerfil").notNull(),
+  protocolo: text("protocolo").notNull(),
+  transporte: text("transporte").notNull(),
+  destino: text("destino").notNull(),
+  puertoTcp: integer("puertoTcp").notNull().default(9100),
+  esPredeterminada: integer("esPredeterminada").notNull().default(0),
+  activa: integer("activa").notNull().default(1),
+  opcionesJson: text("opcionesJson").notNull().default("{}"),
+  createdAt: createdAtCol("createdAt"),
+  updatedAt: updatedAtCol(),
+});
+
+export const ConfiguracionNegocio = sqliteTable("ConfiguracionNegocio", {
+  id: integer("id").primaryKey(),
+  nombreComercial: text("nombreComercial").notNull().default("TicketFlow"),
+  direccion: text("direccion"),
+  telefono: text("telefono"),
+  pieComprobante: text("pieComprobante").default("¡Gracias por su preferencia!"),
+  urlPortalPublico: text("urlPortalPublico"),
+  logoRasterBase64: text("logoRasterBase64"),
+  logoAnchoDots: integer("logoAnchoDots"),
+  logoAltoDots: integer("logoAltoDots"),
+  updatedAt: updatedAtCol(),
+});

@@ -1,22 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { eq, gt } from "drizzle-orm";
-import {
-  Bitacora,
-  Cliente,
-  CorteCaja,
-  HistorialPago,
-  Ticket,
-  Usuario,
-  Variacion,
-  Venta,
-  VentaDetalle,
-  db,
-} from "@ticketflow/db";
+import { gt } from "drizzle-orm";
+import { Variacion } from "@ticketflow/db";
 import type { OperadorPublico } from "@ticketflow/shared";
-import { createServerApp } from "../../app.ts";
+import { createTestServerContext, type TestServerContext } from "../../test/create-test-context.ts";
 
 const TEST_SECRET = "test-secret-session-protection-0123456789abcdef";
 
@@ -27,8 +15,8 @@ function extractSessionCookie(setCookieHeader: string | null): string {
 }
 
 describe("Route Protection & Session-Derived Authorship", () => {
-  let tempUploadsDir = "";
-  let app: ReturnType<typeof createServerApp>;
+  let ctx: TestServerContext;
+  let app: TestServerContext["app"];
 
   let adminCookie = "";
   let mostradorCookie = "";
@@ -36,7 +24,6 @@ describe("Route Protection & Session-Derived Authorship", () => {
   let tecnicoId = 0;
   let mostradorId = 0;
   let sampleVariacionId = 1;
-  let originalVariacionStock: number | null = null;
 
   const createdVentaIds: number[] = [];
   const createdTicketIds: number[] = [];
@@ -44,13 +31,9 @@ describe("Route Protection & Session-Derived Authorship", () => {
   let createdClienteId: number | null = null;
 
   beforeAll(async () => {
-    tempUploadsDir = mkdtempSync(join(tmpdir(), "ticketflow-prot-test-"));
-    writeFileSync(join(tempUploadsDir, "sample.txt"), "hello-ticketflow", "utf8");
-
-    app = createServerApp({
-      secret: TEST_SECRET,
-      uploadsDir: tempUploadsDir,
-    });
+    ctx = await createTestServerContext({ secret: TEST_SECRET });
+    app = ctx.app;
+    writeFileSync(join(ctx.uploadsDir, "sample.txt"), "hello-ticketflow", "utf8");
 
     const opRes = await app.request("/api/auth/operadores");
     expect(opRes.status).toBe(200);
@@ -80,43 +63,18 @@ describe("Route Protection & Session-Derived Authorship", () => {
     expect(loginMostrador.status).toBe(200);
     mostradorCookie = extractSessionCookie(loginMostrador.headers.get("set-cookie"));
 
-    const [existingVar] = await db
+    const [existingVar] = await ctx.db
       .select()
       .from(Variacion)
       .where(gt(Variacion.stock, 0))
       .limit(1);
     if (existingVar) {
       sampleVariacionId = existingVar.id;
-      originalVariacionStock = existingVar.stock;
     }
   });
 
-  afterAll(async () => {
-    for (const ventaId of createdVentaIds) {
-      await db.delete(VentaDetalle).where(eq(VentaDetalle.ventaId, ventaId));
-      await db.delete(Venta).where(eq(Venta.id, ventaId));
-    }
-    if (originalVariacionStock !== null) {
-      await db
-        .update(Variacion)
-        .set({ stock: originalVariacionStock })
-        .where(eq(Variacion.id, sampleVariacionId));
-    }
-    for (const ticketId of createdTicketIds) {
-      await db.delete(HistorialPago).where(eq(HistorialPago.ticketId, ticketId));
-      await db.delete(Bitacora).where(eq(Bitacora.ticketId, ticketId));
-      await db.delete(Ticket).where(eq(Ticket.id, ticketId));
-    }
-    for (const corteId of createdCorteIds) {
-      await db.delete(CorteCaja).where(eq(CorteCaja.id, corteId));
-    }
-    if (createdClienteId) {
-      await db.delete(Cliente).where(eq(Cliente.id, createdClienteId));
-    }
-    if (tempUploadsDir) {
-      rmSync(tempUploadsDir, { recursive: true, force: true });
-    }
-    await db.update(Usuario).set({ activo: 1 });
+  afterAll(() => {
+    ctx.cleanup();
   });
 
   it("blocks all operational routes and /uploads/* with 401 when unauthenticated", async () => {

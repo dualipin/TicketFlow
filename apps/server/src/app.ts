@@ -1,30 +1,31 @@
 import { timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { Hono, type Context, type Env } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { resolveUploadsDir } from "@ticketflow/db";
+import { db as defaultDb, type TicketFlowDb } from "@ticketflow/db";
 import { AppError } from "./lib/errors.ts";
 import { resolveAuthSecret, type AppEnv } from "./lib/session.ts";
-import { adjuntosRoutes } from "./modules/adjuntos/index.ts";
+import { createLocalUploadsStorage, type UploadsStorage } from "./lib/uploads-storage.ts";
+import { createAdjuntosRoutes } from "./modules/adjuntos/index.ts";
 import { createAuthRoutes, createRequireAuth } from "./modules/auth/index.ts";
-import { clientesRoutes } from "./modules/clientes/index.ts";
-import { corteCajaRoutes } from "./modules/corte-caja/index.ts";
+import { createClientesRoutes } from "./modules/clientes/index.ts";
+import { createCorteCajaRoutes } from "./modules/corte-caja/index.ts";
 import {
   createImpresionRoutes,
-  impresionRoutes,
   type ImpresionServiceOptions,
 } from "./modules/impresion/index.ts";
-import { inventarioRoutes } from "./modules/inventario/index.ts";
-import { posRoutes } from "./modules/pos/index.ts";
-import { tallerRoutes } from "./modules/taller/index.ts";
-import { whatsappRoutes } from "./modules/whatsapp/index.ts";
+import { createInventarioRoutes } from "./modules/inventario/index.ts";
+import { createPosRoutes } from "./modules/pos/index.ts";
+import { createTallerRoutes } from "./modules/taller/index.ts";
+import { createWhatsappRoutes } from "./modules/whatsapp/index.ts";
 import { registerStaticWebRoutes, type StaticAssetMap } from "./static-web.ts";
 
 export interface ServerAppOptions {
+  db?: TicketFlowDb;
+  uploadsStorage?: UploadsStorage;
   now?: () => number;
   uploadsDir?: string;
   secret?: string;
@@ -34,7 +35,7 @@ export interface ServerAppOptions {
   version?: string;
   isLoopbackRequest?: (c: Context<AppEnv>) => boolean;
   onShutdown?: () => void | Promise<void>;
-  impresion?: ImpresionServiceOptions;
+  impresion?: Omit<ImpresionServiceOptions, "db">;
 }
 
 function verifyBearerToken(authHeader: string | undefined, expectedToken: string): boolean {
@@ -74,33 +75,17 @@ export function createApp(): Hono<AppEnv> {
   return registerErrorHandler(app);
 }
 
-function guessMimeType(pathStr: string): string {
-  const ext = pathStr.split(".").pop()?.toLowerCase() ?? "";
-  const map: Record<string, string> = {
-    jpg: "image/jpeg",
-    jpeg: "image/jpeg",
-    png: "image/png",
-    webp: "image/webp",
-    heic: "image/heic",
-    webm: "video/webm",
-    mp4: "video/mp4",
-    mov: "video/quicktime",
-    m4a: "audio/mp4",
-    mp3: "audio/mpeg",
-    ogg: "audio/ogg",
-    wav: "audio/wav",
-    aac: "audio/aac",
-  };
-  return map[ext] ?? "application/octet-stream";
-}
-
 export function createServerApp(options: ServerAppOptions = {}): Hono<AppEnv> {
   const app = createApp();
-  const uploadsRoot = path.resolve(
-    options.uploadsDir ?? resolveUploadsDir(process.env.UPLOADS_DIR)
-  );
+  const database = options.db ?? defaultDb;
+  const uploadsStorage =
+    options.uploadsStorage ?? createLocalUploadsStorage(options.uploadsDir);
   const secret = resolveAuthSecret(options.secret);
-  const requireAuthMiddleware = createRequireAuth({ secret, now: options.now });
+  const requireAuthMiddleware = createRequireAuth({
+    db: database,
+    secret,
+    now: options.now,
+  });
 
   app.use("*", logger());
 
@@ -127,84 +112,22 @@ export function createServerApp(options: ServerAppOptions = {}): Hono<AppEnv> {
   // Servir archivos estáticos subidos localmente (fotografías, audios y videos de tickets con soporte Range)
   app.get("/uploads/*", async (c) => {
     const rawRelative = c.req.path.replace(/^\/uploads\/?/, "");
-    let decodedRelative: string;
-    try {
-      decodedRelative = decodeURIComponent(rawRelative);
-    } catch {
-      return c.text("Ruta inválida", 400);
-    }
-
-    const filePath = path.resolve(uploadsRoot, decodedRelative);
-    if (filePath !== uploadsRoot && !filePath.startsWith(uploadsRoot + path.sep)) {
-      return c.text("Acceso denegado", 403);
-    }
-
-    const info = await stat(filePath).catch(() => null);
-    if (!info || !info.isFile()) {
-      return c.text("Archivo no encontrado", 404);
-    }
-
-    const totalSize = info.size;
-    const contentType = guessMimeType(filePath);
-    const rangeHeader = c.req.header("range");
-
-    if (typeof Bun !== "undefined") {
-      const file = Bun.file(filePath);
-      if (rangeHeader && totalSize > 0) {
-        const match = rangeHeader.match(/bytes=(\d*)-(\d*)/);
-        if (match) {
-          const start = match[1] ? parseInt(match[1], 10) : 0;
-          const end = match[2] ? parseInt(match[2], 10) : totalSize - 1;
-          const clampedStart = Math.max(0, Math.min(start, totalSize - 1));
-          const clampedEnd = Math.max(clampedStart, Math.min(end, totalSize - 1));
-          const chunkLength = clampedEnd - clampedStart + 1;
-
-          return new Response(file.slice(clampedStart, clampedEnd + 1), {
-            status: 206,
-            headers: {
-              "Content-Range": `bytes ${clampedStart}-${clampedEnd}/${totalSize}`,
-              "Accept-Ranges": "bytes",
-              "Content-Length": String(chunkLength),
-              "Content-Type": contentType,
-            },
-          });
-        }
-      }
-
-      return new Response(file, {
-        status: 200,
-        headers: {
-          "Accept-Ranges": "bytes",
-          "Content-Length": String(totalSize),
-          "Content-Type": contentType,
-        },
-      });
-    }
-
-    const buffer = await readFile(filePath);
-    return new Response(buffer, {
-      status: 200,
-      headers: {
-        "Accept-Ranges": "bytes",
-        "Content-Length": String(totalSize),
-        "Content-Type": contentType,
-      },
-    });
+    return uploadsStorage.serve(rawRelative, c.req.header("range"));
   });
 
   // Rutas de API organizadas por módulos verticales
-  app.route("/api/auth", createAuthRoutes({ secret, now: options.now }));
-  app.route("/api/clientes", clientesRoutes);
-  app.route("/api/inventario", inventarioRoutes);
-  app.route("/api/taller", tallerRoutes);
-  app.route("/api/pos", posRoutes);
-  app.route("/api/corte-caja", corteCajaRoutes);
+  app.route("/api/auth", createAuthRoutes({ db: database, secret, now: options.now }));
+  app.route("/api/clientes", createClientesRoutes({ db: database }));
+  app.route("/api/inventario", createInventarioRoutes({ db: database, uploadsStorage }));
+  app.route("/api/taller", createTallerRoutes({ db: database }));
+  app.route("/api/pos", createPosRoutes({ db: database }));
+  app.route("/api/corte-caja", createCorteCajaRoutes({ db: database }));
   app.route(
     "/api/impresion",
-    options.impresion ? createImpresionRoutes(options.impresion) : impresionRoutes
+    createImpresionRoutes({ ...options.impresion, db: database })
   );
-  app.route("/api/upload", adjuntosRoutes);
-  app.route("/api/whatsapp", whatsappRoutes);
+  app.route("/api/upload", createAdjuntosRoutes({ db: database, uploadsStorage }));
+  app.route("/api/whatsapp", createWhatsappRoutes({ db: database }));
 
   const version = options.version ?? process.env.TICKETFLOW_VERSION?.trim() ?? "0.1.0";
   const controlToken = options.controlToken?.trim();

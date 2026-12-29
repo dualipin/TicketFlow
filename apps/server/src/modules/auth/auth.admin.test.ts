@@ -1,8 +1,8 @@
-import { afterAll, describe, expect, it } from "bun:test";
-import { eq, inArray } from "drizzle-orm";
-import { Usuario, db } from "@ticketflow/db";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { eq } from "drizzle-orm";
+import { Usuario } from "@ticketflow/db";
 import type { OperadorPublico, Usuario as UsuarioDTO } from "@ticketflow/shared";
-import { createServerApp } from "../../app.ts";
+import { createTestServerContext, type TestServerContext } from "../../test/create-test-context.ts";
 
 const TEST_SECRET = "test-secret-key-for-admin-auth-suite-0123456789abcdef";
 
@@ -13,8 +13,14 @@ function extractSessionCookie(setCookieHeader: string | null): string {
 }
 
 describe("Auth Admin Routes & Last-Admin Protection", () => {
-  const app = createServerApp({ secret: TEST_SECRET });
+  let ctx: TestServerContext;
+  let app: TestServerContext["app"];
   const createdUserIds: number[] = [];
+
+  beforeAll(async () => {
+    ctx = await createTestServerContext({ secret: TEST_SECRET });
+    app = ctx.app;
+  });
 
   async function getOperadores(): Promise<OperadorPublico[]> {
     const res = await app.request("/api/auth/operadores");
@@ -34,12 +40,8 @@ describe("Auth Admin Routes & Last-Admin Protection", () => {
     return cookie;
   }
 
-  afterAll(async () => {
-    if (createdUserIds.length > 0) {
-      await db.delete(Usuario).where(inArray(Usuario.id, createdUserIds));
-    }
-    // Restore seeded users to active state in case any test modified them
-    await db.update(Usuario).set({ activo: 1 });
+  afterAll(() => {
+    ctx.cleanup();
   });
 
   it("rejects unauthenticated requests (401) and non-ADMIN roles (403) on /api/auth/usuarios*", async () => {
@@ -302,7 +304,7 @@ describe("Auth Admin Routes & Last-Admin Protection", () => {
     expect(afterDeactivateRes.status).toBe(401);
 
     // Also verify DB row still exists (no physical delete)
-    const [row] = await db
+    const [row] = await ctx.db
       .select({ id: Usuario.id, activo: Usuario.activo })
       .from(Usuario)
       .where(eq(Usuario.id, secondAdmin.id));

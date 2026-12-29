@@ -8,6 +8,9 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 ## [Unreleased]
 
 ### Added
+- Costura inyectable de base de datos en `@ticketflow/db` (`createDatabase`, `TicketFlowDb`, `DatabaseConnection`, `seed(database)`) y módulo unificado `UploadsStorage` (`apps/server/src/lib/uploads-storage.ts`) para guardado, borrado seguro, protección anti *path-traversal* y servicio HTTP con `Range` de `/uploads/*`.
+- Inyección de `db` y `UploadsStorage` desde `createServerApp` hacia los 9 módulos verticales del servidor, con transacciones atómicas síncronas (`bun:sqlite`) en `Taller`, `Inventario` y `Corte de Caja` (limpieza de archivos en disco tras commit y compensación ante fallos de inserción).
+- Harness de pruebas aisladas (`apps/server/src/test/create-test-context.ts` sobre SQLite `:memory:` + `tmpdir`) con migración de las suites existentes y nuevas suites de integración para `taller`, `adjuntos`, `corte-caja`, `clientes`, `whatsapp` y `uploads-storage`.
 - Módulo financiero compartido en `@ticketflow/shared` (`packages/shared/src/finanzas.ts`) con `validarPagoVenta`, `desglosarPagoVenta`, `resumirCorteCaja` y `resumirVentasPorMetodo` como fuente única de verdad para el desglose de `Venta` (`Pago Mixto`) y `Corte de Caja`.
 - Columnas explícitas `montoEfectivo` y `montoTarjeta` (`REAL NOT NULL DEFAULT 0`) en la tabla `Venta` con migración Drizzle (`packages/db/drizzle/`).
 - Descubrimiento automático de impresoras térmicas en red LAN (`GET /api/impresion/red/descubrir` para `ADMIN` y selector **Buscar en red LAN** en `ImpresoraFormDialog`) combinando escaneo TCP sin escritura en `:9100`, mDNS/DNS-SD y enriquecimiento con ARP/OUI, banner HTTP `:80`, reverse DNS y cruce con impresoras ya registradas.

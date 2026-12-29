@@ -8,8 +8,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { Database } from "bun:sqlite";
-import { drizzle } from "drizzle-orm/bun-sqlite";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import {
   Cliente,
@@ -20,18 +18,17 @@ import {
   Ticket,
   Usuario,
   Venta,
-  checkpointAndCloseDatabase,
-  db,
+  createDatabase,
   findWorkspaceRoot,
-  relations,
   resolveBackupsDir,
   resolveConfigPath,
   resolveDataDir,
   resolveDatabasePath,
   resolveUploadsDir,
+  sqlite,
 } from "./index.ts";
 import { runStartupMigrations } from "./migrate.ts";
-import { ensureInitialAdmin } from "./seed.ts";
+import { ensureInitialAdmin, seed } from "./seed.ts";
 
 describe("@ticketflow/db paths and SQLite connection", () => {
   it("findWorkspaceRoot resolves to the monorepo root with workspaces", () => {
@@ -105,9 +102,8 @@ describe("@ticketflow/db paths and SQLite connection", () => {
     const tempDir = mkdtempSync(path.join(tmpdir(), "ticketflow-migrate-test-"));
     const tempDbPath = path.join(tempDir, "ticketflow.db");
     const backupsDir = path.join(tempDir, "backups");
-    const tempSqlite = new Database(tempDbPath);
-    tempSqlite.run("PRAGMA journal_mode = WAL;");
-    const tempDb = drizzle({ client: tempSqlite, relations });
+    const conn = createDatabase(tempDbPath);
+    const { db: tempDb, sqlite: tempSqlite } = conn;
 
     try {
       // 1. Fresh DB migration
@@ -220,13 +216,36 @@ describe("@ticketflow/db paths and SQLite connection", () => {
       const backups = readdirSync(backupsDir);
       expect(backups.some((name) => name.startsWith("pre-v0.1.1-"))).toBe(true);
     } finally {
-      checkpointAndCloseDatabase(tempSqlite);
+      conn.close();
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
 
-  it("executes read-only smoke query against data/ticketflow.db", async () => {
-    const rows = await db.select({ id: Usuario.id }).from(Usuario).limit(1);
-    expect(rows.length).toBeGreaterThanOrEqual(1);
+  it("createDatabase(':memory:') runs migrations and idempotent seed without touching disk", async () => {
+    const conn = createDatabase(":memory:");
+    try {
+      const migResult = runStartupMigrations({
+        database: conn.db,
+        sqliteClient: conn.sqlite,
+        databasePath: conn.path,
+      });
+      expect(migResult.status).toBe("migrated");
+
+      await seed(conn.db);
+      await seed(conn.db);
+
+      expect(await conn.db.select().from(Usuario)).toHaveLength(3);
+      expect(await conn.db.select().from(CorteCaja)).toHaveLength(1);
+      expect(await conn.db.select().from(Cliente)).toHaveLength(2);
+      expect(await conn.db.select().from(Producto)).toHaveLength(6);
+      expect(await conn.db.select().from(Ticket)).toHaveLength(2);
+    } finally {
+      conn.close();
+    }
+  });
+
+  it("executes read-only smoke query on default sqlite connection", () => {
+    const row = sqlite.query("SELECT 1 as ok").get() as { ok: number } | null;
+    expect(row?.ok).toBe(1);
   });
 });

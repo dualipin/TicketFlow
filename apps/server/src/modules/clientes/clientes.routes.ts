@@ -7,48 +7,55 @@ import {
   updateClienteSchema,
 } from "@ticketflow/shared";
 import { throwOnValidationError } from "../../lib/validate.ts";
-import { clientesService } from "./clientes.service.ts";
+import { createClientesService, type ClientesServiceOptions } from "./clientes.service.ts";
 
-export const clientesRoutes = new Hono();
+export function createClientesRoutes(options: ClientesServiceOptions = {}) {
+  const routes = new Hono();
+  const service = createClientesService(options);
 
-clientesRoutes.get(
-  "/",
-  zValidator("query", searchClientesQuerySchema, throwOnValidationError),
-  async (c) => {
-    const query = c.req.valid("query");
-    const clientes = await clientesService.list(query);
-    return c.json(clientes);
-  }
-);
+  routes.get(
+    "/",
+    zValidator("query", searchClientesQuerySchema, throwOnValidationError),
+    async (c) => {
+      const query = c.req.valid("query");
+      const clientes = await service.list(query);
+      return c.json(clientes);
+    }
+  );
 
-clientesRoutes.get(
-  "/:id",
-  zValidator("param", clienteIdParamSchema, throwOnValidationError),
-  async (c) => {
-    const { id } = c.req.valid("param");
-    const cliente = await clientesService.getById(id);
-    return c.json(cliente);
-  }
-);
+  routes.get(
+    "/:id",
+    zValidator("param", clienteIdParamSchema, throwOnValidationError),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const cliente = await service.getById(id);
+      return c.json(cliente);
+    }
+  );
 
-clientesRoutes.post(
-  "/",
-  zValidator("json", createClienteSchema, throwOnValidationError),
-  async (c) => {
-    const body = c.req.valid("json");
-    const cliente = await clientesService.create(body);
-    return c.json(cliente, 201);
-  }
-);
+  routes.post(
+    "/",
+    zValidator("json", createClienteSchema, throwOnValidationError),
+    async (c) => {
+      const body = c.req.valid("json");
+      const cliente = await service.create(body);
+      return c.json(cliente, 201);
+    }
+  );
 
-clientesRoutes.put(
-  "/:id",
-  zValidator("param", clienteIdParamSchema, throwOnValidationError),
-  zValidator("json", updateClienteSchema, throwOnValidationError),
-  async (c) => {
-    const { id } = c.req.valid("param");
-    const body = c.req.valid("json");
-    const updated = await clientesService.update(id, body);
-    return c.json(updated);
-  }
-);
+  routes.put(
+    "/:id",
+    zValidator("param", clienteIdParamSchema, throwOnValidationError),
+    zValidator("json", updateClienteSchema, throwOnValidationError),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const body = c.req.valid("json");
+      const updated = await service.update(id, body);
+      return c.json(updated);
+    }
+  );
+
+  return routes;
+}
+
+export const clientesRoutes = createClientesRoutes();

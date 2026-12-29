@@ -14,20 +14,52 @@ import {
 import { relations } from "./relations.ts";
 import * as schema from "./schema.ts";
 
-export const dbPath = resolveDatabasePath(process.env.DATABASE_URL);
-
-if (dbPath !== ":memory:" && !dbPath.startsWith(":memory:")) {
-  mkdirSync(path.dirname(dbPath), { recursive: true });
+export function createDrizzle(client: Database) {
+  return drizzle({
+    client,
+    relations,
+  });
 }
 
-export const sqlite = new Database(dbPath);
-sqlite.run("PRAGMA journal_mode = WAL;");
-sqlite.run("PRAGMA busy_timeout = 5000;");
+export type TicketFlowDb = ReturnType<typeof createDrizzle>;
 
-export const db = drizzle({
-  client: sqlite,
-  relations,
-});
+export interface DatabaseConnection {
+  db: TicketFlowDb;
+  sqlite: Database;
+  path: string;
+  close: () => void;
+}
+
+export function createDatabase(databaseUrlOrPath?: string): DatabaseConnection {
+  const resolvedPath = resolveDatabasePath(databaseUrlOrPath);
+  const isMemory =
+    resolvedPath === ":memory:" || resolvedPath.startsWith(":memory:");
+
+  if (!isMemory) {
+    mkdirSync(path.dirname(resolvedPath), { recursive: true });
+  }
+
+  const sqliteClient = new Database(resolvedPath);
+  if (!isMemory) {
+    sqliteClient.run("PRAGMA journal_mode = WAL;");
+  }
+  sqliteClient.run("PRAGMA busy_timeout = 5000;");
+
+  const database = createDrizzle(sqliteClient);
+
+  return {
+    db: database,
+    sqlite: sqliteClient,
+    path: resolvedPath,
+    close: () => checkpointAndCloseDatabase(sqliteClient),
+  };
+}
+
+const defaultConnection = createDatabase(process.env.DATABASE_URL);
+
+export const dbPath = defaultConnection.path;
+export const sqlite = defaultConnection.sqlite;
+export const db = defaultConnection.db;
 
 export function checkpointAndCloseDatabase(client: Database = sqlite): void {
   try {

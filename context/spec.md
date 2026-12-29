@@ -46,7 +46,7 @@ flowchart TD
 ## 3. Principios de Ingeniería
 
 1. **Fuente única de contratos:** Todos los schemas Zod y tipos compartidos viven en `@ticketflow/shared`. `apps/web` re-exporta esos tipos desde [types.ts](../apps/web/src/api/types.ts) conservando localmente solo estado puro de UI (como `CartItem`).
-2. **Vertical slices en el servidor:** Cada dominio en `apps/server/src/modules/<modulo>/` separa rutas HTTP (`*.routes.ts` con `zValidator(..., throwOnValidationError)`), lógica/persistencia (`*.service.ts` independiente de Hono) y exportador (`index.ts`).
+2. **Vertical slices en el servidor:** Cada dominio en `apps/server/src/modules/<modulo>/` separa rutas HTTP (`*.routes.ts` con `zValidator(..., throwOnValidationError)`), lógica/persistencia (`*.service.ts` independiente de Hono) y exportador (`index.ts`). Los módulos reciben `db` (`TicketFlowDb` vía `createDatabase` de `@ticketflow/db`) y `UploadsStorage` (`apps/server/src/lib/uploads-storage.ts`) por inyección desde `createServerApp`, permitiendo transacciones atómicas síncronas (`bun:sqlite`) y pruebas HTTP aisladas en SQLite `:memory:` con directorios temporales.
 3. **Errores homogéneos:** Toda regla de negocio o validación lanza subclases de `AppError` ([errors.ts](../apps/server/src/lib/errors.ts)), serializadas por `registerErrorHandler` ([app.ts](../apps/server/src/app.ts)) en `{ error: string, details?: unknown }`.
 4. **Separación código vs datos:** Ningún archivo de ejecución (`ticketflow.db`, evidencias multimedia, sesiones) vive dentro del árbol de código de las apps o paquetes (véase [ADR-0001](../docs/adr/0001-edge-sqlite-and-persistent-data-dir.md)).
 

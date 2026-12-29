@@ -1,14 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { eq, inArray } from "drizzle-orm";
-import {
-  ConfiguracionNegocio,
-  Impresora,
-  Ticket,
-  Variacion,
-  Venta,
-  VentaDetalle,
-  db,
-} from "@ticketflow/db";
+import { eq } from "drizzle-orm";
+import { Ticket, Variacion } from "@ticketflow/db";
 import type {
   ColaImpresionLocal,
   ConfiguracionNegocio as ConfiguracionNegocioDTO,
@@ -17,7 +9,7 @@ import type {
   PrintJobResult,
   ResultadoDescubrimientoRed,
 } from "@ticketflow/shared";
-import { createServerApp } from "../../app.ts";
+import { createTestServerContext, type TestServerContext } from "../../test/create-test-context.ts";
 import { PrinterError } from "../../lib/errors.ts";
 import { ESC_POS_COMMANDS } from "./protocols/escpos.builder.ts";
 import type { TransportTarget } from "./transports/raw-transport.ts";
@@ -71,62 +63,11 @@ describe("Módulo /api/impresion", () => {
     },
   ];
 
-  const app = createServerApp({
-    secret: TEST_SECRET,
-    impresion: {
-      transportFactory: (target) => ({
-        kind: target.transporte,
-        async send(payload, options) {
-          if (nextTransportError) {
-            throw nextTransportError;
-          }
-          capturedJobs.push({
-            target,
-            payload: Uint8Array.from(payload),
-            docName: options?.docName,
-          });
-        },
-      }),
-      listLocalPrinters: async () => mockLocalQueues,
-      discoverNetworkPrinters: async (opts) => ({
-        dispositivos: [
-          {
-            ip: "192.168.1.200",
-            puerto: opts.puerto ?? 9100,
-            nombreDetectado: "Ribetec RT-420ME",
-            hostname: null,
-            fabricante: "WIZnet",
-            mac: "00:08:DC:11:22:33",
-            modeloSugerido: "RIBETEC_RT420ME",
-            latenciaMs: 7,
-            origen: "TCP_RAW",
-            impresoraRegistradaId: null,
-            impresoraRegistradaNombre: null,
-          },
-          {
-            ip: "192.168.1.55",
-            puerto: opts.puerto ?? 9100,
-            nombreDetectado: "TM-T20III",
-            hostname: "epson-caja",
-            fabricante: "Seiko Epson",
-            mac: "00:26:AB:44:55:66",
-            modeloSugerido: "EPSON_TM_T20III",
-            latenciaMs: 4,
-            origen: "TCP_Y_MDNS",
-            impresoraRegistradaId: null,
-            impresoraRegistradaNombre: null,
-          },
-        ],
-        subredesEscaneadas: [opts.subred ?? "192.168.1.0/24"],
-        puerto: opts.puerto ?? 9100,
-        duracionMs: 120,
-      }),
-    },
-  });
+  let ctx: TestServerContext;
+  let app: TestServerContext["app"];
 
   const createdPrinterIds: number[] = [];
   const createdVentaIds: number[] = [];
-  let previousNegocioRow: typeof ConfiguracionNegocio.$inferSelect | undefined;
   let adminCookie = "";
   let tecnicoCookie = "";
   let mostradorCookie = "";
@@ -150,47 +91,67 @@ describe("Módulo /api/impresion", () => {
   }
 
   beforeAll(async () => {
-    const [existingNegocio] = await db
-      .select()
-      .from(ConfiguracionNegocio)
-      .where(eq(ConfiguracionNegocio.id, 1))
-      .limit(1);
-    previousNegocioRow = existingNegocio;
+    ctx = await createTestServerContext({
+      secret: TEST_SECRET,
+      impresion: {
+        transportFactory: (target) => ({
+          kind: target.transporte,
+          async send(payload, options) {
+            if (nextTransportError) {
+              throw nextTransportError;
+            }
+            capturedJobs.push({
+              target,
+              payload: Uint8Array.from(payload),
+              docName: options?.docName,
+            });
+          },
+        }),
+        listLocalPrinters: async () => mockLocalQueues,
+        discoverNetworkPrinters: async (opts) => ({
+          dispositivos: [
+            {
+              ip: "192.168.1.200",
+              puerto: opts.puerto ?? 9100,
+              nombreDetectado: "Ribetec RT-420ME",
+              hostname: null,
+              fabricante: "WIZnet",
+              mac: "00:08:DC:11:22:33",
+              modeloSugerido: "RIBETEC_RT420ME",
+              latenciaMs: 7,
+              origen: "TCP_RAW",
+              impresoraRegistradaId: null,
+              impresoraRegistradaNombre: null,
+            },
+            {
+              ip: "192.168.1.55",
+              puerto: opts.puerto ?? 9100,
+              nombreDetectado: "TM-T20III",
+              hostname: "epson-caja",
+              fabricante: "Seiko Epson",
+              mac: "00:26:AB:44:55:66",
+              modeloSugerido: "EPSON_TM_T20III",
+              latenciaMs: 4,
+              origen: "TCP_Y_MDNS",
+              impresoraRegistradaId: null,
+              impresoraRegistradaNombre: null,
+            },
+          ],
+          subredesEscaneadas: [opts.subred ?? "192.168.1.0/24"],
+          puerto: opts.puerto ?? 9100,
+          duracionMs: 120,
+        }),
+      },
+    });
+    app = ctx.app;
 
     adminCookie = await loginAs("ADMIN", "1234");
     tecnicoCookie = await loginAs("TECNICO", "2222");
     mostradorCookie = await loginAs("MOSTRADOR", "3333");
   });
 
-  afterAll(async () => {
-    if (createdVentaIds.length > 0) {
-      await db.delete(VentaDetalle).where(inArray(VentaDetalle.ventaId, createdVentaIds));
-      await db.delete(Venta).where(inArray(Venta.id, createdVentaIds));
-    }
-    if (createdPrinterIds.length > 0) {
-      await db.delete(Impresora).where(inArray(Impresora.id, createdPrinterIds));
-    }
-    if (previousNegocioRow) {
-      await db
-        .insert(ConfiguracionNegocio)
-        .values(previousNegocioRow)
-        .onConflictDoUpdate({
-          target: ConfiguracionNegocio.id,
-          set: {
-            nombreComercial: previousNegocioRow.nombreComercial,
-            direccion: previousNegocioRow.direccion,
-            telefono: previousNegocioRow.telefono,
-            pieComprobante: previousNegocioRow.pieComprobante,
-            urlPortalPublico: previousNegocioRow.urlPortalPublico,
-            logoRasterBase64: previousNegocioRow.logoRasterBase64,
-            logoAnchoDots: previousNegocioRow.logoAnchoDots,
-            logoAltoDots: previousNegocioRow.logoAltoDots,
-            updatedAt: previousNegocioRow.updatedAt,
-          },
-        });
-    } else {
-      await db.delete(ConfiguracionNegocio).where(eq(ConfiguracionNegocio.id, 1));
-    }
+  afterAll(() => {
+    ctx.cleanup();
   });
 
   it("aplica control de acceso 401 sin sesión y 403 a no-ADMIN en endpoints administrativos", async () => {
@@ -522,7 +483,7 @@ describe("Módulo /api/impresion", () => {
   });
 
   it("imprime comprobante MIXTO, abre cajón, imprime etiquetas y propaga 503 ante fallo de hardware", async () => {
-    const [serviceVar] = await db
+    const [serviceVar] = await ctx.db
       .select()
       .from(Variacion)
       .where(eq(Variacion.codigo, "SRV-FORM-01"))
@@ -582,7 +543,7 @@ describe("Módulo /api/impresion", () => {
     ).toBe(true);
 
     // 3. Etiqueta de Ticket con URL de portal público y luego solo folio
-    const [ticket] = await db
+    const [ticket] = await ctx.db
       .select()
       .from(Ticket)
       .where(eq(Ticket.folio, "TK-1001"))
@@ -621,7 +582,7 @@ describe("Módulo /api/impresion", () => {
     expect(ticketFolioZpl).toContain("^PQ2");
 
     // 4. Etiqueta de Variación sin precio
-    const [pantallaVar] = await db
+    const [pantallaVar] = await ctx.db
       .select()
       .from(Variacion)
       .where(eq(Variacion.codigo, "REF-PNT-IP11"))

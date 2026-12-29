@@ -1,6 +1,7 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import type { TicketFlowDb } from "@ticketflow/db";
 import {
   createUsuarioSchema,
   loginPinSchema,
@@ -21,6 +22,7 @@ import { createRequireAuth, requireAdmin } from "./auth.middleware.ts";
 import { createAuthService } from "./auth.service.ts";
 
 export interface AuthRoutesOptions {
+  db?: TicketFlowDb;
   secret?: string;
   now?: () => number;
 }
@@ -29,8 +31,8 @@ export function createAuthRoutes(options: AuthRoutesOptions = {}): Hono<AppEnv> 
   const routes = new Hono<AppEnv>();
   const secret = resolveAuthSecret(options.secret);
   const now = options.now ?? Date.now;
-  const service = createAuthService({ now });
-  const requireAuthMiddleware = createRequireAuth({ secret, now });
+  const service = createAuthService({ db: options.db, now });
+  const requireAuthMiddleware = createRequireAuth({ db: options.db, secret, now });
 
   // GET /api/auth/operadores - Lista pública mínima de operadores activos para LockScreen
   routes.get("/operadores", async (c) => {

@@ -2,7 +2,8 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import {
   ConfiguracionNegocio,
   Impresora,
-  db,
+  db as defaultDb,
+  type TicketFlowDb,
 } from "@ticketflow/db";
 import {
   desglosarPagoVenta,
@@ -55,6 +56,7 @@ import {
 } from "./transports/raw-transport.ts";
 
 export interface ImpresionServiceOptions {
+  db?: TicketFlowDb;
   transportFactory?: TransportFactory;
   listLocalPrinters?: () => Promise<ColaImpresionLocal[]>;
   discoverNetworkPrinters?: (
@@ -130,12 +132,13 @@ function defaultNegocioDTO(): ConfiguracionNegocioDTO {
 }
 
 export function createImpresionService(options: ImpresionServiceOptions = {}) {
+  const database = options.db ?? defaultDb;
   const transportFactory: TransportFactory = options.transportFactory ?? createTransport;
   const listLocalPrinters = options.listLocalPrinters ?? listWindowsPrinters;
   const discoverNetworkPrinters = options.discoverNetworkPrinters ?? discoverLanPrinters;
 
   async function getConfiguracionNegocio(): Promise<ConfiguracionNegocioDTO> {
-    const [row] = await db
+    const [row] = await database
       .select()
       .from(ConfiguracionNegocio)
       .where(eq(ConfiguracionNegocio.id, 1))
@@ -145,7 +148,7 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
   }
 
   async function getImpresoraById(id: number): Promise<ImpresoraDTO> {
-    const [row] = await db
+    const [row] = await database
       .select()
       .from(Impresora)
       .where(eq(Impresora.id, id))
@@ -177,7 +180,7 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
       return impresora;
     }
 
-    const [row] = await db
+    const [row] = await database
       .select()
       .from(Impresora)
       .where(and(eq(Impresora.rol, rol), eq(Impresora.activa, 1)))
@@ -216,7 +219,7 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
 
   return {
     async listImpresoras(): Promise<ImpresoraDTO[]> {
-      const rows = await db
+      const rows = await database
         .select()
         .from(Impresora)
         .orderBy(asc(Impresora.rol), desc(Impresora.esPredeterminada), asc(Impresora.id));
@@ -229,7 +232,7 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
     async createImpresora(input: CreateImpresoraParsed): Promise<ImpresoraDTO> {
       const opciones = parseOpcionesImpresora(input.protocolo, input.opciones ?? {});
 
-      const created = db.transaction((tx) => {
+      const created = database.transaction((tx) => {
         if (input.esPredeterminada) {
           tx.update(Impresora)
             .set({ esPredeterminada: 0 })
@@ -259,7 +262,7 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
     },
 
     async updateImpresora(id: number, input: UpdateImpresoraParsed): Promise<ImpresoraDTO> {
-      const [existing] = await db
+      const [existing] = await database
         .select()
         .from(Impresora)
         .where(eq(Impresora.id, id))
@@ -300,7 +303,7 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
       if (input.activa !== undefined) updateValues.activa = input.activa ? 1 : 0;
       if (nextOpcionesJson !== undefined) updateValues.opcionesJson = nextOpcionesJson;
 
-      const updated = db.transaction((tx) => {
+      const updated = database.transaction((tx) => {
         if (input.esPredeterminada === true) {
           tx.update(Impresora)
             .set({ esPredeterminada: 0 })
@@ -328,7 +331,7 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
     },
 
     async deleteImpresora(id: number): Promise<{ ok: true; id: number }> {
-      const [existing] = await db
+      const [existing] = await database
         .select({ id: Impresora.id })
         .from(Impresora)
         .where(eq(Impresora.id, id))
@@ -338,7 +341,7 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
         throw new NotFoundError("Impresora no encontrada");
       }
 
-      await db.delete(Impresora).where(eq(Impresora.id, id));
+      await database.delete(Impresora).where(eq(Impresora.id, id));
       return { ok: true, id };
     },
 
@@ -356,7 +359,7 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
         signal,
       });
 
-      const registeredTcp = await db
+      const registeredTcp = await database
         .select({
           id: Impresora.id,
           nombre: Impresora.nombre,
@@ -410,7 +413,7 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
     async updateConfiguracionNegocio(
       input: UpdateConfiguracionNegocioParsed
     ): Promise<ConfiguracionNegocioDTO> {
-      const [existing] = await db
+      const [existing] = await database
         .select()
         .from(ConfiguracionNegocio)
         .where(eq(ConfiguracionNegocio.id, 1))
@@ -443,7 +446,7 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
             : (existing?.logoAltoDots ?? null),
       };
 
-      const saved = await db
+      const saved = await database
         .insert(ConfiguracionNegocio)
         .values(values)
         .onConflictDoUpdate({
@@ -510,7 +513,7 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
     ): Promise<PrintJobResult> {
       const impresora = await resolveImpresoraForRol("COMPROBANTES", input.impresoraId);
 
-      const venta = await db.query.Venta.findFirst({
+      const venta = await database.query.Venta.findFirst({
         where: { id: ventaId },
         with: {
           detalles: {
@@ -598,7 +601,7 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
     ): Promise<PrintJobResult> {
       const impresora = await resolveImpresoraForRol("ETIQUETAS", input.impresoraId);
 
-      const ticket = await db.query.Ticket.findFirst({
+      const ticket = await database.query.Ticket.findFirst({
         where: { id: ticketId },
         with: { cliente: true },
       });
@@ -640,7 +643,7 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
     ): Promise<PrintJobResult> {
       const impresora = await resolveImpresoraForRol("ETIQUETAS", input.impresoraId);
 
-      const variacion = await db.query.Variacion.findFirst({
+      const variacion = await database.query.Variacion.findFirst({
         where: { id: variacionId },
         with: { producto: true },
       });

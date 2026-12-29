@@ -1,29 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { eq, inArray } from "drizzle-orm";
-import { Variacion, Venta, VentaDetalle, db } from "@ticketflow/db";
+import { eq } from "drizzle-orm";
+import { Variacion } from "@ticketflow/db";
 import type {
   CorteCaja,
   CorteCajaActivoResponse,
-  OperadorPublico,
   Venta as VentaDTO,
 } from "@ticketflow/shared";
-import { createServerApp } from "../../app.ts";
+import { createTestServerContext, type TestServerContext } from "../../test/create-test-context.ts";
 
-const TEST_SECRET = "test-secret-pos-corte-mixto-0123456789abcdef";
-const app = createServerApp({ secret: TEST_SECRET });
-
+let ctx: TestServerContext;
+let app: TestServerContext["app"];
 let serviceVariacionId = 1;
 let sessionCookie = "";
-const createdVentaIds: number[] = [];
-
-function extractSessionCookie(setCookieHeader: string | null): string {
-  if (!setCookieHeader) return "";
-  const match = setCookieHeader.match(/ticketflow_session=([^;]+)/);
-  return match ? `ticketflow_session=${match[1]}` : "";
-}
 
 beforeAll(async () => {
-  const [serviceVar] = await db
+  ctx = await createTestServerContext({
+    secret: "test-secret-pos-corte-mixto-0123456789abcdef",
+  });
+  app = ctx.app;
+
+  const [serviceVar] = await ctx.db
     .select()
     .from(Variacion)
     .where(eq(Variacion.codigo, "SRV-FORM-01"))
@@ -32,27 +28,12 @@ beforeAll(async () => {
     serviceVariacionId = serviceVar.id;
   }
 
-  const opRes = await app.request("/api/auth/operadores");
-  expect(opRes.status).toBe(200);
-  const operadores = (await opRes.json()) as OperadorPublico[];
-  const admin = operadores.find((u) => u.rol === "ADMIN")!;
-
-  const loginRes = await app.request("/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ usuarioId: admin.id, pin: "1234" }),
-  });
-  expect(loginRes.status).toBe(200);
-  sessionCookie = extractSessionCookie(loginRes.headers.get("set-cookie"));
+  const login = await ctx.loginAs("ADMIN");
+  sessionCookie = login.cookie;
 });
 
-afterAll(async () => {
-  if (createdVentaIds.length > 0) {
-    await db
-      .delete(VentaDetalle)
-      .where(inArray(VentaDetalle.ventaId, createdVentaIds));
-    await db.delete(Venta).where(inArray(Venta.id, createdVentaIds));
-  }
+afterAll(() => {
+  ctx.cleanup();
 });
 
 describe("POS & Corte de Caja - Flujo de Pago Mixto (Dual-Tender)", () => {
@@ -123,7 +104,6 @@ describe("POS & Corte de Caja - Flujo de Pago Mixto (Dual-Tender)", () => {
 
       expect(res.status).toBe(201);
       const body = (await res.json()) as { venta: VentaDTO };
-      createdVentaIds.push(body.venta.id);
 
       expect(body.venta.total).toBe(350);
       expect(body.venta.montoEfectivo).toBe(150);

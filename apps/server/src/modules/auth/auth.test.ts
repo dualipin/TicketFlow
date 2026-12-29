@@ -1,10 +1,11 @@
-import { afterAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { Usuario, db } from "@ticketflow/db";
+import { Usuario } from "@ticketflow/db";
 import type { OperadorPublico } from "@ticketflow/shared";
-import { createServerApp, registerErrorHandler } from "../../app.ts";
+import { registerErrorHandler } from "../../app.ts";
 import type { AppEnv } from "../../lib/session.ts";
+import { createTestServerContext, type TestServerContext } from "../../test/create-test-context.ts";
 import { createRequireAuth, requireAdmin } from "./auth.middleware.ts";
 
 const TEST_SECRET = "test-secret-key-for-auth-suite-0123456789abcdef";
@@ -17,9 +18,15 @@ function extractSessionCookie(setCookieHeader: string | null): string {
 
 describe("Auth Routes & Session Middleware (PIN-only + HttpOnly Cookie)", () => {
   let currentTimeMs = 1_700_000_000_000;
-  const app = createServerApp({
-    secret: TEST_SECRET,
-    now: () => currentTimeMs,
+  let ctx: TestServerContext;
+  let app: TestServerContext["app"];
+
+  beforeAll(async () => {
+    ctx = await createTestServerContext({
+      secret: TEST_SECRET,
+      now: () => currentTimeMs,
+    });
+    app = ctx.app;
   });
 
   async function getOperadores(): Promise<OperadorPublico[]> {
@@ -28,9 +35,8 @@ describe("Auth Routes & Session Middleware (PIN-only + HttpOnly Cookie)", () => 
     return (await res.json()) as OperadorPublico[];
   }
 
-  afterAll(async () => {
-    // Ensure seeded users remain active if any test toggled activo
-    await db.update(Usuario).set({ activo: 1 });
+  afterAll(() => {
+    ctx.cleanup();
   });
 
   it("GET /api/auth/operadores returns minimal active operators without secrets", async () => {
@@ -143,13 +149,13 @@ describe("Auth Routes & Session Middleware (PIN-only + HttpOnly Cookie)", () => 
     });
 
     // Deactivated in SQLite -> immediate revocation
-    await db.update(Usuario).set({ activo: 0 }).where(eq(Usuario.id, tecnico.id));
+    await ctx.db.update(Usuario).set({ activo: 0 }).where(eq(Usuario.id, tecnico.id));
     const deactivatedMe = await app.request("/api/auth/me", {
       headers: { Cookie: cookie },
     });
     expect(deactivatedMe.status).toBe(200);
     expect(await deactivatedMe.json()).toEqual({ user: null });
-    await db.update(Usuario).set({ activo: 1 }).where(eq(Usuario.id, tecnico.id));
+    await ctx.db.update(Usuario).set({ activo: 1 }).where(eq(Usuario.id, tecnico.id));
 
     // Advance clock past 8h TTL -> expired
     currentTimeMs += 28800 * 1000 + 1000;
@@ -238,6 +244,7 @@ describe("Auth Routes & Session Middleware (PIN-only + HttpOnly Cookie)", () => 
   it("requireAuth and requireAdmin enforce authentication (401) and ADMIN role (403)", async () => {
     const protectedApp = registerErrorHandler(new Hono<AppEnv>());
     const requireAuthMiddleware = createRequireAuth({
+      db: ctx.db,
       secret: TEST_SECRET,
       now: () => currentTimeMs,
     });

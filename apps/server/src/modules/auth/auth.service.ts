@@ -1,5 +1,5 @@
 import { and, eq, ne } from "drizzle-orm";
-import { Usuario, db } from "@ticketflow/db";
+import { Usuario, db as defaultDb, type TicketFlowDb } from "@ticketflow/db";
 import type {
   AuthUser,
   CreateUsuarioParsed,
@@ -47,7 +47,13 @@ function toSafeUsuario(u: typeof Usuario.$inferSelect) {
   };
 }
 
-export function createAuthService(options: { now?: () => number } = {}) {
+export interface AuthServiceOptions {
+  db?: TicketFlowDb;
+  now?: () => number;
+}
+
+export function createAuthService(options: AuthServiceOptions = {}) {
+  const database = options.db ?? defaultDb;
   const now = options.now ?? Date.now;
   const rateLimitMap = new Map<number, RateLimitEntry>();
 
@@ -101,7 +107,7 @@ export function createAuthService(options: { now?: () => number } = {}) {
 
   return {
     async listOperadores(): Promise<OperadorPublico[]> {
-      const rows = await db
+      const rows = await database
         .select({
           id: Usuario.id,
           nombre: Usuario.nombre,
@@ -118,7 +124,7 @@ export function createAuthService(options: { now?: () => number } = {}) {
     },
 
     async findActiveAuthUserById(id: number): Promise<AuthUser | null> {
-      const [user] = await db
+      const [user] = await database
         .select({
           id: Usuario.id,
           nombre: Usuario.nombre,
@@ -145,7 +151,7 @@ export function createAuthService(options: { now?: () => number } = {}) {
         );
       }
 
-      const [user] = await db
+      const [user] = await database
         .select()
         .from(Usuario)
         .where(and(eq(Usuario.id, usuarioId), eq(Usuario.activo, 1)))
@@ -170,7 +176,7 @@ export function createAuthService(options: { now?: () => number } = {}) {
 
       if (!user.pin.startsWith("$argon2")) {
         const hashed = await Bun.password.hash(pin);
-        await db.update(Usuario).set({ pin: hashed }).where(eq(Usuario.id, user.id));
+        await database.update(Usuario).set({ pin: hashed }).where(eq(Usuario.id, user.id));
       }
 
       return {
@@ -184,14 +190,14 @@ export function createAuthService(options: { now?: () => number } = {}) {
     },
 
     async listUsuarios() {
-      const usuarios = await db.select().from(Usuario);
+      const usuarios = await database.select().from(Usuario);
       return usuarios.map(toSafeUsuario);
     },
 
     async createUsuario(input: CreateUsuarioParsed) {
       const pinHash = await Bun.password.hash(input.pin);
 
-      const [nuevo] = await db
+      const [nuevo] = await database
         .insert(Usuario)
         .values({
           nombre: input.nombre,
@@ -205,7 +211,7 @@ export function createAuthService(options: { now?: () => number } = {}) {
     },
 
     async updateUsuario(id: number, input: UpdateUsuarioParsed) {
-      const [existing] = await db
+      const [existing] = await database
         .select()
         .from(Usuario)
         .where(eq(Usuario.id, id))
@@ -222,7 +228,7 @@ export function createAuthService(options: { now?: () => number } = {}) {
         existing.activo === 1 &&
         (willDeactivate || willDemoteFromAdmin)
       ) {
-        const otherActiveAdmins = await db
+        const otherActiveAdmins = await database
           .select({ id: Usuario.id })
           .from(Usuario)
           .where(
@@ -255,7 +261,7 @@ export function createAuthService(options: { now?: () => number } = {}) {
         return toSafeUsuario(existing);
       }
 
-      const [updated] = await db
+      const [updated] = await database
         .update(Usuario)
         .set(updateData)
         .where(eq(Usuario.id, id))

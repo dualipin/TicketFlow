@@ -1,4 +1,4 @@
-import { db } from "./index.ts";
+import { db, type TicketFlowDb } from "./index.ts";
 import {
   Bitacora,
   Categoria,
@@ -11,7 +11,7 @@ import {
   Variacion,
 } from "./schema.ts";
 
-export async function ensureInitialAdmin(database = db): Promise<boolean> {
+export async function ensureInitialAdmin(database: TicketFlowDb = db): Promise<boolean> {
   const existingUsers = await database
     .select({ id: Usuario.id })
     .from(Usuario)
@@ -31,8 +31,8 @@ export async function ensureInitialAdmin(database = db): Promise<boolean> {
   return true;
 }
 
-export async function seed(): Promise<void> {
-  const existingUsers = await db.select({ id: Usuario.id }).from(Usuario).limit(1);
+export async function seed(database: TicketFlowDb = db): Promise<void> {
+  const existingUsers = await database.select({ id: Usuario.id }).from(Usuario).limit(1);
   if (existingUsers.length > 0) {
     return;
   }
@@ -40,14 +40,14 @@ export async function seed(): Promise<void> {
   console.log("Seeding database according to Architecture.md...");
 
   // 1. Usuarios
-  await db.insert(Usuario).values({
+  await database.insert(Usuario).values({
     nombre: "Administrador",
     rol: "ADMIN",
     pin: await Bun.password.hash("1234"),
     activo: 1,
   });
 
-  const [tecnico] = await db
+  const [tecnico] = await database
     .insert(Usuario)
     .values({
       nombre: "Daniel (Técnico)",
@@ -57,7 +57,7 @@ export async function seed(): Promise<void> {
     })
     .returning();
 
-  const [mostrador] = await db
+  const [mostrador] = await database
     .insert(Usuario)
     .values({
       nombre: "Mariana (Mostrador)",
@@ -68,7 +68,7 @@ export async function seed(): Promise<void> {
     .returning();
 
   // 2. Corte de Caja inicial abierto
-  const [corteCaja] = await db
+  const [corteCaja] = await database
     .insert(CorteCaja)
     .values({
       usuarioId: mostrador.id,
@@ -80,7 +80,7 @@ export async function seed(): Promise<void> {
     .returning();
 
   // 3. Clientes
-  const [clienteRoberto] = await db
+  const [clienteRoberto] = await database
     .insert(Cliente)
     .values({
       nombre: "Roberto Gómez",
@@ -89,7 +89,7 @@ export async function seed(): Promise<void> {
     })
     .returning();
 
-  const [clienteLaura] = await db
+  const [clienteLaura] = await database
     .insert(Cliente)
     .values({
       nombre: "Laura Martínez",
@@ -99,21 +99,21 @@ export async function seed(): Promise<void> {
     .returning();
 
   // 4. Categorías
-  const [catRefacciones] = await db
+  const [catRefacciones] = await database
     .insert(Categoria)
     .values({ nombre: "Refacciones" })
     .returning();
-  const [catAccesorios] = await db
+  const [catAccesorios] = await database
     .insert(Categoria)
     .values({ nombre: "Accesorios" })
     .returning();
-  const [catServicios] = await db
+  const [catServicios] = await database
     .insert(Categoria)
     .values({ nombre: "Servicios de Taller" })
     .returning();
 
   // 5. Productos y Variaciones
-  const [prodPantalla] = await db
+  const [prodPantalla] = await database
     .insert(Producto)
     .values({
       categoriaId: catRefacciones.id,
@@ -122,7 +122,7 @@ export async function seed(): Promise<void> {
       esServicio: 0,
     })
     .returning();
-  await db.insert(Variacion).values({
+  await database.insert(Variacion).values({
     productoId: prodPantalla.id,
     codigo: "REF-PNT-IP11",
     nombre: "Negro",
@@ -130,7 +130,7 @@ export async function seed(): Promise<void> {
     stock: 5,
   });
 
-  const [prodBateria] = await db
+  const [prodBateria] = await database
     .insert(Producto)
     .values({
       categoriaId: catRefacciones.id,
@@ -139,7 +139,7 @@ export async function seed(): Promise<void> {
       esServicio: 0,
     })
     .returning();
-  await db.insert(Variacion).values({
+  await database.insert(Variacion).values({
     productoId: prodBateria.id,
     codigo: "REF-BAT-IP11",
     nombre: "Estándar 3110mAh",
@@ -147,7 +147,7 @@ export async function seed(): Promise<void> {
     stock: 8,
   });
 
-  const [prodFunda] = await db
+  const [prodFunda] = await database
     .insert(Producto)
     .values({
       categoriaId: catAccesorios.id,
@@ -156,7 +156,7 @@ export async function seed(): Promise<void> {
       esServicio: 0,
     })
     .returning();
-  await db.insert(Variacion).values([
+  await database.insert(Variacion).values([
     {
       productoId: prodFunda.id,
       codigo: "ACC-FND-NEG",
@@ -173,7 +173,7 @@ export async function seed(): Promise<void> {
     },
   ]);
 
-  const [prodCargador] = await db
+  const [prodCargador] = await database
     .insert(Producto)
     .values({
       categoriaId: catAccesorios.id,
@@ -182,7 +182,7 @@ export async function seed(): Promise<void> {
       esServicio: 0,
     })
     .returning();
-  await db.insert(Variacion).values({
+  await database.insert(Variacion).values({
     productoId: prodCargador.id,
     codigo: "ACC-CHG-20W",
     nombre: "Blanco",
@@ -190,7 +190,7 @@ export async function seed(): Promise<void> {
     stock: 12,
   });
 
-  const [prodFormateo] = await db
+  const [prodFormateo] = await database
     .insert(Producto)
     .values({
       categoriaId: catServicios.id,
@@ -199,7 +199,7 @@ export async function seed(): Promise<void> {
       esServicio: 1,
     })
     .returning();
-  await db.insert(Variacion).values({
+  await database.insert(Variacion).values({
     productoId: prodFormateo.id,
     codigo: "SRV-FORM-01",
     nombre: "Servicio PC / Laptop",
@@ -207,7 +207,7 @@ export async function seed(): Promise<void> {
     stock: 0,
   });
 
-  const [prodSoldadura] = await db
+  const [prodSoldadura] = await database
     .insert(Producto)
     .values({
       categoriaId: catServicios.id,
@@ -216,7 +216,7 @@ export async function seed(): Promise<void> {
       esServicio: 1,
     })
     .returning();
-  await db.insert(Variacion).values({
+  await database.insert(Variacion).values({
     productoId: prodSoldadura.id,
     codigo: "SRV-SOLD-01",
     nombre: "Diagnóstico y Soldadura",
@@ -225,7 +225,7 @@ export async function seed(): Promise<void> {
   });
 
   // 6. Tickets de Taller (Flujo Core)
-  const [ticket1] = await db
+  const [ticket1] = await database
     .insert(Ticket)
     .values({
       folio: "TK-1001",
@@ -243,7 +243,7 @@ export async function seed(): Promise<void> {
     })
     .returning();
 
-  await db.insert(HistorialPago).values({
+  await database.insert(HistorialPago).values({
     ticketId: ticket1.id,
     usuarioId: mostrador.id,
     corteCajaId: corteCaja.id,
@@ -252,7 +252,7 @@ export async function seed(): Promise<void> {
     notas: "Anticipo al dejar el equipo",
   });
 
-  await db.insert(Bitacora).values([
+  await database.insert(Bitacora).values([
     {
       ticketId: ticket1.id,
       usuarioId: mostrador.id,
@@ -267,7 +267,7 @@ export async function seed(): Promise<void> {
     },
   ]);
 
-  const [ticket2] = await db
+  const [ticket2] = await database
     .insert(Ticket)
     .values({
       folio: "TK-1002",
@@ -283,7 +283,7 @@ export async function seed(): Promise<void> {
     })
     .returning();
 
-  await db.insert(Bitacora).values({
+  await database.insert(Bitacora).values({
     ticketId: ticket2.id,
     usuarioId: mostrador.id,
     nota: "Equipo recibido para cambio o limpieza de centro de carga.",

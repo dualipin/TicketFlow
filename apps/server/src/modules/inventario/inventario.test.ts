@@ -1,22 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import { Producto, Venta, VentaDetalle, db } from "@ticketflow/db";
-import type { OperadorPublico } from "@ticketflow/shared";
-import { createServerApp } from "../../app.ts";
+import { Producto, Venta, VentaDetalle } from "@ticketflow/db";
+import { createTestServerContext, type TestServerContext } from "../../test/create-test-context.ts";
 
-const TEST_SECRET = "test-secret-inventario-0123456789abcdef";
-
-let serverApp: ReturnType<typeof createServerApp>;
+let ctx: TestServerContext;
+let serverApp: TestServerContext["app"];
 let sessionCookie = "";
-
-function extractSessionCookie(setCookieHeader: string | null): string {
-  if (!setCookieHeader) return "";
-  const match = setCookieHeader.match(/ticketflow_session=([^;]+)/);
-  return match ? `ticketflow_session=${match[1]}` : "";
-}
+let tempUploadsDir = "";
 
 const app = {
   request(input: string, init?: RequestInit) {
@@ -28,42 +20,18 @@ const app = {
   },
 };
 
-let tempUploadsDir = "";
-let prevUploadsDir: string | undefined;
-
 beforeAll(async () => {
-  prevUploadsDir = process.env.UPLOADS_DIR;
-  tempUploadsDir = mkdtempSync(join(tmpdir(), "ticketflow-inv-test-"));
-  process.env.UPLOADS_DIR = tempUploadsDir;
-
-  serverApp = createServerApp({
-    secret: TEST_SECRET,
-    uploadsDir: tempUploadsDir,
+  ctx = await createTestServerContext({
+    secret: "test-secret-inventario-0123456789abcdef",
   });
-
-  const opRes = await serverApp.request("/api/auth/operadores");
-  expect(opRes.status).toBe(200);
-  const operadores = (await opRes.json()) as OperadorPublico[];
-  const admin = operadores.find((u) => u.rol === "ADMIN")!;
-
-  const loginRes = await serverApp.request("/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ usuarioId: admin.id, pin: "1234" }),
-  });
-  expect(loginRes.status).toBe(200);
-  sessionCookie = extractSessionCookie(loginRes.headers.get("set-cookie"));
+  serverApp = ctx.app;
+  tempUploadsDir = ctx.uploadsDir;
+  const login = await ctx.loginAs("ADMIN");
+  sessionCookie = login.cookie;
 });
 
 afterAll(() => {
-  if (prevUploadsDir === undefined) {
-    delete process.env.UPLOADS_DIR;
-  } else {
-    process.env.UPLOADS_DIR = prevUploadsDir;
-  }
-  if (tempUploadsDir) {
-    rmSync(tempUploadsDir, { recursive: true, force: true });
-  }
+  ctx.cleanup();
 });
 
 async function uploadTestImage(filename = "test.webp", mimeType = "image/webp") {
@@ -430,7 +398,7 @@ describe("Inventario Module - Categorías", () => {
     const varId = created.variaciones[0].id;
 
     // Simulate a sale in POS
-    const [venta] = await db
+    const [venta] = await ctx.db
       .insert(Venta)
       .values({
         total: 250,
@@ -438,7 +406,7 @@ describe("Inventario Module - Categorías", () => {
         usuarioId: 1,
       })
       .returning();
-    await db.insert(VentaDetalle).values({
+    await ctx.db.insert(VentaDetalle).values({
       ventaId: venta.id,
       variacionId: varId,
       cantidad: 1,
@@ -457,7 +425,7 @@ describe("Inventario Module - Categorías", () => {
     expect(delResult.archivado).toBe(true);
 
     // Verify product still exists in db but activo = 0
-    const [inDb] = await db
+    const [inDb] = await ctx.db
       .select()
       .from(Producto)
       .where(eq(Producto.id, created.id))
@@ -1004,11 +972,11 @@ describe("Inventario Module - Edición de Fotos, Portada y Ciclo de Vida en Disc
     const prodArch = await prodArchRes.json();
     const archVarId = prodArch.variaciones[0].id;
 
-    const [venta] = await db
+    const [venta] = await ctx.db
       .insert(Venta)
       .values({ usuarioId: 1, total: 120, metodoPago: "EFECTIVO" })
       .returning();
-    await db.insert(VentaDetalle).values({
+    await ctx.db.insert(VentaDetalle).values({
       ventaId: venta.id,
       variacionId: archVarId,
       cantidad: 1,

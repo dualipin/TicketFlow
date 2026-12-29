@@ -3,14 +3,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { migrate } from "drizzle-orm/bun-sqlite/migrator";
 import { readMigrationFiles, type MigrationsJournal } from "drizzle-orm/migrator";
-import { db, dbPath, sqlite } from "./index.ts";
+import { db, dbPath, sqlite, type TicketFlowDb } from "./index.ts";
 import { resolveBackupsDir } from "./paths.ts";
 
 export interface StartupMigrateOptions {
   appVersion?: string;
   migrationsFolder?: string;
   migrationsJournal?: MigrationsJournal;
-  database?: typeof db;
+  database?: TicketFlowDb;
   sqliteClient?: typeof sqlite;
   databasePath?: string;
   backupsDir?: string;

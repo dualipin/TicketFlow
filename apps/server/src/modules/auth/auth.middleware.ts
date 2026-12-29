@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
-import { Usuario, db } from "@ticketflow/db";
+import { Usuario, db as defaultDb, type TicketFlowDb } from "@ticketflow/db";
 import type { RolUsuario } from "@ticketflow/shared";
 import { ForbiddenError, UnauthorizedError } from "../../lib/errors.ts";
 import {
@@ -12,6 +12,7 @@ import {
 } from "../../lib/session.ts";
 
 export interface AuthMiddlewareOptions {
+  db?: TicketFlowDb;
   secret?: string;
   now?: () => number;
 }
@@ -23,6 +24,7 @@ export interface AuthMiddlewareOptions {
 export function createRequireAuth(
   options: AuthMiddlewareOptions = {}
 ): MiddlewareHandler<AppEnv> {
+  const database = options.db ?? defaultDb;
   const secret = resolveAuthSecret(options.secret);
   const now = options.now ?? Date.now;
 
@@ -37,7 +39,7 @@ export function createRequireAuth(
       throw new UnauthorizedError("Sesión inválida o expirada");
     }
 
-    const [user] = await db
+    const [user] = await database
       .select({
         id: Usuario.id,
         nombre: Usuario.nombre,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
   calcularTotalDenominaciones,
+  calcularDesgloseEfectivoCorte,
   formatearDesgloseDenominaciones,
   formatCurrencyMxn,
   evaluarArqueo,
@@ -163,6 +164,84 @@ describe('Corte de Caja Engine - Cálculos y Reglas Financieras', () => {
         confirmacionCriticaAceptada: true,
       });
       expect(confirmado.puedeCerrar).toBe(true);
+    });
+  });
+
+  describe('calcularDesgloseEfectivoCorte', () => {
+    it('usa totales precalculados del backend cuando están presentes', () => {
+      const res = calcularDesgloseEfectivoCorte({
+        montoInicial: 500,
+        ventasEfectivo: 350,
+        pagosEfectivo: 120,
+      });
+      expect(res).toEqual({ ventasEf: 350, pagosEf: 120 });
+    });
+
+    it('calcula el desglose sin inflar ventas MIXTO cuando no hay totales precalculados', () => {
+      const res = calcularDesgloseEfectivoCorte({
+        montoInicial: 500,
+        ventas: [
+          {
+            id: 1,
+            corteCajaId: 1,
+            clienteId: null,
+            usuarioId: 1,
+            total: 200,
+            metodoPago: 'EFECTIVO',
+            montoEfectivo: 200,
+            montoTarjeta: 0,
+            notas: null,
+            fecha: '2026-12-28T00:00:00.000Z',
+          },
+          {
+            id: 2,
+            corteCajaId: 1,
+            clienteId: null,
+            usuarioId: 1,
+            total: 350,
+            metodoPago: 'MIXTO',
+            montoEfectivo: 150,
+            montoTarjeta: 200,
+            notas: null,
+            fecha: '2026-12-28T00:00:00.000Z',
+          },
+          {
+            id: 3,
+            corteCajaId: 1,
+            clienteId: null,
+            usuarioId: 1,
+            total: 400,
+            metodoPago: 'TARJETA',
+            montoEfectivo: 0,
+            montoTarjeta: 400,
+            notas: null,
+            fecha: '2026-12-28T00:00:00.000Z',
+          },
+        ],
+        pagosCobrados: [
+          {
+            id: 1,
+            ticketId: 1,
+            usuarioId: 1,
+            corteCajaId: 1,
+            monto: 100,
+            metodoPago: 'EFECTIVO',
+            notas: null,
+            fecha: '2026-12-28T00:00:00.000Z',
+          },
+          {
+            id: 2,
+            ticketId: 1,
+            usuarioId: 1,
+            corteCajaId: 1,
+            monto: 250,
+            metodoPago: 'TARJETA',
+            notas: null,
+            fecha: '2026-12-28T00:00:00.000Z',
+          },
+        ],
+      });
+      expect(res).toEqual({ ventasEf: 350, pagosEf: 100 });
     });
   });
 });

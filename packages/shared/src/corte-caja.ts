@@ -38,6 +38,10 @@ export interface CorteCaja {
   fechaCierre: string | null;
   createdAt?: string;
   updatedAt?: string;
+  ventasEfectivo: number;
+  pagosEfectivo: number;
+  ventasTarjeta?: number;
+  ventasTransferencia?: number;
   usuario?: Usuario;
   ventas?: Venta[];
   pagosCobrados?: HistorialPago[];

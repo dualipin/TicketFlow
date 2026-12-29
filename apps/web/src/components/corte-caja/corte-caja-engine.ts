@@ -1,3 +1,6 @@
+import { resumirCorteCaja } from '@ticketflow/shared';
+import type { CorteCaja } from '../../api/types.ts';
+
 /**
  * Motor de Dominio para Corte de Caja y Arqueo de Turno (TicketFlow)
  *
@@ -95,28 +98,45 @@ export function formatFechaCorte(dateStr?: string | null): string {
 /**
  * Calcula el desglose de efectivo de ventas y pagos cobrados para un corte.
  */
-export function calcularDesgloseEfectivoCorte(corte: any): { ventasEf: number; pagosEf: number } {
+export function calcularDesgloseEfectivoCorte(
+  corte:
+    | Partial<
+        Pick<
+          CorteCaja,
+          'montoInicial' | 'ventasEfectivo' | 'pagosEfectivo' | 'ventas' | 'pagosCobrados'
+        >
+      >
+    | null
+    | undefined
+): { ventasEf: number; pagosEf: number } {
   if (!corte) return { ventasEf: 0, pagosEf: 0 };
 
-  const ventasEf =
-    typeof corte.ventasEfectivo === 'number'
-      ? corte.ventasEfectivo
-      : Array.isArray(corte.ventas)
-      ? corte.ventas
-          .filter((v: any) => v.metodoPago === 'EFECTIVO' || v.metodoPago === 'MIXTO')
-          .reduce((acc: number, v: any) => acc + (v.total || 0), 0)
-      : 0;
-
-  const pagosEf =
+  if (
+    typeof corte.ventasEfectivo === 'number' &&
     typeof corte.pagosEfectivo === 'number'
-      ? corte.pagosEfectivo
-      : Array.isArray(corte.pagosCobrados)
-      ? corte.pagosCobrados
-          .filter((p: any) => p.metodoPago === 'EFECTIVO')
-          .reduce((acc: number, p: any) => acc + (p.monto || 0), 0)
-      : 0;
+  ) {
+    return {
+      ventasEf: corte.ventasEfectivo,
+      pagosEf: corte.pagosEfectivo,
+    };
+  }
 
-  return { ventasEf, pagosEf };
+  const resumen = resumirCorteCaja({
+    montoInicial: corte.montoInicial ?? 0,
+    ventas: corte.ventas ?? [],
+    pagosCobrados: corte.pagosCobrados ?? [],
+  });
+
+  return {
+    ventasEf:
+      typeof corte.ventasEfectivo === 'number'
+        ? corte.ventasEfectivo
+        : resumen.ventasEfectivo,
+    pagosEf:
+      typeof corte.pagosEfectivo === 'number'
+        ? corte.pagosEfectivo
+        : resumen.pagosEfectivo,
+  };
 }
 
 /**

@@ -19,6 +19,7 @@ import {
   Producto,
   Ticket,
   Usuario,
+  Venta,
   checkpointAndCloseDatabase,
   db,
   findWorkspaceRoot,
@@ -164,6 +165,18 @@ describe("@ticketflow/db paths and SQLite connection", () => {
         .get();
       expect(insertedNegocio.id).toBe(1);
       expect(insertedNegocio.nombreComercial).toBe("TicketFlow");
+
+      const insertedVenta = tempDb
+        .insert(Venta)
+        .values({
+          usuarioId: users[0]!.id,
+          total: 250,
+          metodoPago: "EFECTIVO",
+        })
+        .returning()
+        .get();
+      expect(insertedVenta.montoEfectivo).toBe(0);
+      expect(insertedVenta.montoTarjeta).toBe(0);
 
       // 3. Second run with no pending migrations returns up-to-date without extra backup
       const secondRun = runStartupMigrations({

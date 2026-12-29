@@ -1,30 +1,39 @@
 import { eq } from "drizzle-orm";
 import { CorteCaja, Usuario, db } from "@ticketflow/db";
-import type { AbrirCorteParsed, CerrarCorteParsed } from "@ticketflow/shared";
+import {
+  resumirCorteCaja,
+  roundMoney,
+  type AbrirCorteParsed,
+  type CerrarCorteParsed,
+  type PagoTicketLike,
+  type VentaPagoLike,
+} from "@ticketflow/shared";
 import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.ts";
 
-/**
- * Calcula el monto en efectivo aportado por una venta al arqueo de caja.
- * Para EFECTIVO aporta el 100% del total.
- * Para MIXTO extrae la porción en efectivo de la nota sellada por el backend.
- */
-export function calcularMontoEfectivoVenta(venta: {
-  total: number;
-  metodoPago: string;
-  notas?: string | null;
-}): number {
-  if (venta.metodoPago === "EFECTIVO") {
-    return venta.total || 0;
-  }
-  if (venta.metodoPago === "MIXTO" && venta.notas) {
-    const match = venta.notas.match(
-      /\[(?:Pago\s+)?Mixto:\s*efectivo=\$?([0-9]+(?:\.[0-9]+)?)/i
-    );
-    if (match) {
-      return parseFloat(match[1]) || 0;
-    }
-  }
-  return 0;
+function enrichCorte<
+  T extends {
+    estado: string;
+    montoInicial: number;
+    montoCalculado: number;
+    ventas: readonly VentaPagoLike[];
+    pagosCobrados: readonly PagoTicketLike[];
+  },
+>(corte: T) {
+  const resumen = resumirCorteCaja({
+    montoInicial: corte.montoInicial,
+    ventas: corte.ventas,
+    pagosCobrados: corte.pagosCobrados,
+  });
+
+  return {
+    ...corte,
+    ventasEfectivo: resumen.ventasEfectivo,
+    pagosEfectivo: resumen.pagosEfectivo,
+    ventasTarjeta: resumen.ventasTarjeta,
+    ventasTransferencia: resumen.ventasTransferencia,
+    montoCalculado:
+      corte.estado === "ABIERTO" ? resumen.montoCalculado : corte.montoCalculado,
+  };
 }
 
 export const corteCajaService = {
@@ -42,25 +51,9 @@ export const corteCajaService = {
       return { activo: false, corte: null };
     }
 
-    const ventasEfectivo = corte.ventas.reduce(
-      (acc, v) => acc + calcularMontoEfectivoVenta(v),
-      0
-    );
-
-    const pagosEfectivo = corte.pagosCobrados
-      .filter((p) => p.metodoPago === "EFECTIVO")
-      .reduce((acc, p) => acc + (p.monto || 0), 0);
-
-    const totalCalculado = corte.montoInicial + ventasEfectivo + pagosEfectivo;
-
     return {
       activo: true,
-      corte: {
-        ...corte,
-        ventasEfectivo,
-        pagosEfectivo,
-        montoCalculado: totalCalculado,
-      },
+      corte: enrichCorte(corte),
     };
   },
 
@@ -99,7 +92,13 @@ export const corteCajaService = {
       })
       .returning();
 
-    return corte;
+    return {
+      ...corte,
+      ventasEfectivo: 0,
+      pagosEfectivo: 0,
+      ventasTarjeta: 0,
+      ventasTransferencia: 0,
+    };
   },
 
   async cerrar(id: number, input: CerrarCorteParsed) {
@@ -118,17 +117,14 @@ export const corteCajaService = {
       throw new BadRequestError("El corte ya fue cerrado previamente");
     }
 
-    const ventasEfectivo = corte.ventas.reduce(
-      (acc, v) => acc + calcularMontoEfectivoVenta(v),
-      0
-    );
+    const resumenFinanciero = resumirCorteCaja({
+      montoInicial: corte.montoInicial,
+      ventas: corte.ventas,
+      pagosCobrados: corte.pagosCobrados,
+    });
 
-    const pagosEfectivo = corte.pagosCobrados
-      .filter((p) => p.metodoPago === "EFECTIVO")
-      .reduce((acc, p) => acc + (p.monto || 0), 0);
-
-    const montoCalculado = corte.montoInicial + ventasEfectivo + pagosEfectivo;
-    const diferencia = input.montoReal - montoCalculado;
+    const montoCalculado = resumenFinanciero.montoCalculado;
+    const diferencia = roundMoney(input.montoReal - montoCalculado);
 
     const [cerrado] = await db
       .update(CorteCaja)
@@ -148,8 +144,8 @@ export const corteCajaService = {
       resumen: {
         id: cerrado.id,
         montoInicial: cerrado.montoInicial,
-        ventasEfectivo,
-        pagosEfectivo,
+        ventasEfectivo: resumenFinanciero.ventasEfectivo,
+        pagosEfectivo: resumenFinanciero.pagosEfectivo,
         montoCalculado,
         montoReal: input.montoReal,
         diferencia,
@@ -160,17 +156,25 @@ export const corteCajaService = {
               ? `Sobrante de $${diferencia.toFixed(2)}`
               : `Faltante de $${Math.abs(diferencia).toFixed(2)}`,
       },
-      corte: cerrado,
+      corte: {
+        ...cerrado,
+        ventasEfectivo: resumenFinanciero.ventasEfectivo,
+        pagosEfectivo: resumenFinanciero.pagosEfectivo,
+        ventasTarjeta: resumenFinanciero.ventasTarjeta,
+        ventasTransferencia: resumenFinanciero.ventasTransferencia,
+      },
     };
   },
 
   async list() {
-    return await db.query.CorteCaja.findMany({
+    const cortes = await db.query.CorteCaja.findMany({
       with: {
         usuario: { columns: { pin: false } },
         ventas: true,
         pagosCobrados: true,
       },
     });
+
+    return cortes.map(enrichCorte);
   },
 };

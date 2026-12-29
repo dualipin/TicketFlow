@@ -71,8 +71,8 @@ Los campos exactos de tablas y contratos residen en [schema.ts](../packages/db/s
   - Eliminación segura: borrado físico (incluyendo archivos de imágenes en disco) si la Variación nunca se ha vendido; archivado (`activo = 0`) si tiene historial en `VentaDetalle` conservando sus fotografías intactas, con endpoint de reactivación.
 - **Punto de Venta (`/api/pos`):**
   - Catálogo agrupado en una tarjeta por `Producto` con carrusel automático en hover (`pointerType === "mouse"`, `prefers-reduced-motion`) y selector rápido de `Variación` cuando existen ≥ 2 opciones, manteniendo adición directa en 1 clic para productos simples/servicios y por escaneo exacto de SKU.
-  - Transacción síncrona `bun:sqlite`: crea `Venta`, inserta `VentaDetalle` sellando `precioUnit` ([ADR-0003](../docs/adr/0003-workshop-trust-credit-and-sealed-sale-prices.md)) y descuenta `stock` únicamente cuando `!esServicio`.
-  - En `Pago Mixto`, `montoEfectivo + montoTarjeta` debe cuadrar con el total (`tolerancia <= 0.01`).
+  - Transacción síncrona `bun:sqlite`: crea `Venta` (persistiendo `montoEfectivo` y `montoTarjeta` en columnas explícitas `NOT NULL DEFAULT 0`), inserta `VentaDetalle` sellando `precioUnit` ([ADR-0003](../docs/adr/0003-workshop-trust-credit-and-sealed-sale-prices.md)) y descuenta `stock` únicamente cuando `!esServicio`.
+  - En `Pago Mixto`, `validarPagoVenta` (`@ticketflow/shared`) verifica que `montoEfectivo + montoTarjeta` cuadre con el total (`tolerancia <= 0.01`); el desglose financiero y el resumen de `Corte de Caja` se centralizan en `@ticketflow/shared` (`finanzas.ts`).
 - **Corte de Caja y Arqueo (`/api/corte-caja`):**
   - Solo puede existir un Corte de Caja con `estado = "ABIERTO"` a la vez.
   - Saldo teórico en tiempo real: `montoInicial + ventasEfectivo + pagosEfectivo` (sumando únicamente la porción en efectivo de ventas con `Pago Mixto`).
@@ -122,5 +122,4 @@ Los campos exactos de tablas y contratos residen en [schema.ts](../packages/db/s
 
 ## 7. Deuda Técnica Conocida
 
-- **Serialización de `Pago Mixto` en `Venta.notas`:** actualmente `pos.service.ts` sella `[Pago Mixto: efectivo=$X, tarjeta=$Y]` en `Venta.notas` y `corte-caja.service.ts` (`calcularMontoEfectivoVenta`) lo extrae por expresión regular. No modificar ese formato sin migrar a columnas explícitas en `Venta`.
 - **ESLint en `apps/web`:** existen 39 hallazgos preexistentes (35 errores y 4 advertencias por `no-explicit-any` y `react-hooks/set-state-in-effect`) pendientes de limpieza gradual.

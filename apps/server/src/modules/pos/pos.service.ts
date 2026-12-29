@@ -8,7 +8,11 @@ import {
   VentaDetalle,
   db,
 } from "@ticketflow/db";
-import type { CreateVentaParsed, SearchVentasQuery } from "@ticketflow/shared";
+import {
+  validarPagoVenta,
+  type CreateVentaParsed,
+  type SearchVentasQuery,
+} from "@ticketflow/shared";
 import { BadRequestError, NotFoundError } from "../../lib/errors.ts";
 
 export const posService = {
@@ -85,34 +89,17 @@ export const posService = {
       });
     }
 
-    let notasFinales = input.notas ? input.notas.trim() : null;
-
-    if (metodoPago === "MIXTO") {
-      const montoEfectivo =
-        input.montoEfectivo !== undefined ? input.montoEfectivo : Number.NaN;
-      const montoTarjeta =
-        input.montoTarjeta !== undefined ? input.montoTarjeta : Number.NaN;
-
-      if (
-        Number.isNaN(montoEfectivo) ||
-        Number.isNaN(montoTarjeta) ||
-        montoEfectivo < 0 ||
-        montoTarjeta < 0
-      ) {
-        throw new BadRequestError(
-          "Para pagos mixtos se requiere especificar montoEfectivo y montoTarjeta válidos (>= 0)"
-        );
-      }
-
-      if (Math.abs(montoEfectivo + montoTarjeta - totalCalculado) > 0.01) {
-        throw new BadRequestError(
-          `La suma de pago mixto (Efectivo: $${montoEfectivo.toFixed(2)} + Tarjeta: $${montoTarjeta.toFixed(2)} = $${(montoEfectivo + montoTarjeta).toFixed(2)}) no coincide con el total ($${totalCalculado.toFixed(2)})`
-        );
-      }
-
-      const tagMixto = `[Pago Mixto: efectivo=$${montoEfectivo.toFixed(2)}, tarjeta=$${montoTarjeta.toFixed(2)}]`;
-      notasFinales = notasFinales ? `${tagMixto} ${notasFinales}` : tagMixto;
+    const validacionPago = validarPagoVenta({
+      metodoPago,
+      total: totalCalculado,
+      montoEfectivo: input.montoEfectivo,
+      montoTarjeta: input.montoTarjeta,
+    });
+    if (!validacionPago.ok) {
+      throw new BadRequestError(validacionPago.error);
     }
+
+    const notasFinales = input.notas ? input.notas.trim() || null : null;
 
     const nuevaVenta = db.transaction((tx) => {
       const venta = tx
@@ -123,6 +110,8 @@ export const posService = {
           usuarioId,
           total: totalCalculado,
           metodoPago,
+          montoEfectivo: validacionPago.montoEfectivo,
+          montoTarjeta: validacionPago.montoTarjeta,
           notas: notasFinales,
         })
         .returning()

@@ -152,6 +152,8 @@ export const Venta = sqliteTable("Venta", {
   usuarioId: integer("usuarioId").notNull(),
   total: real("total").notNull().default(0),
   metodoPago: text("metodoPago").notNull().default("EFECTIVO"),
+  montoEfectivo: real("montoEfectivo").notNull().default(0),
+  montoTarjeta: real("montoTarjeta").notNull().default(0),
   notas: text("notas"),
   fecha: createdAtCol("fecha"),
 });

@@ -1,4 +1,5 @@
 import React from 'react';
+import { desglosarPagoVenta } from '@ticketflow/shared';
 import { toast } from 'sonner';
 import { useVenta } from '../../queries/pos/queries.ts';
 import {
@@ -234,16 +235,24 @@ export const VentaDetailDrawer: React.FC<VentaDetailDrawerProps> = ({
             </div>
 
             {/* Total General */}
-            <div className="p-4 rounded-[14px] bg-card border border-border flex items-center justify-between">
-              <div>
+            <div className="p-4 rounded-[14px] bg-card border border-border flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5">
                 <span className="text-xs font-semibold text-primary block">
                   Total Cobrado
                 </span>
                 <span className="text-xs text-muted-foreground font-normal">
                   {venta.metodoPago}
                 </span>
+                {venta.metodoPago === 'MIXTO' && (() => {
+                  const desglose = desglosarPagoVenta(venta);
+                  return (
+                    <span className="text-xs font-mono tabular-nums text-muted-foreground">
+                      Efectivo: ${desglose.efectivo.toFixed(2)} · Tarjeta: ${desglose.tarjeta.toFixed(2)}
+                    </span>
+                  );
+                })()}
               </div>
-              <span className="text-xl font-semibold tracking-tight text-primary">
+              <span className="text-xl font-semibold tracking-tight text-primary font-mono tabular-nums">
                 ${venta.total.toFixed(2)}
               </span>
             </div>

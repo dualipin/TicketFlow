@@ -5,6 +5,7 @@ import {
   db,
 } from "@ticketflow/db";
 import {
+  desglosarPagoVenta,
   opcionesComprobanteSchema,
   opcionesEtiquetaSchema,
   parseOpcionesImpresora,
@@ -63,9 +64,6 @@ export interface ImpresionServiceOptions {
 
 type ImpresoraRow = typeof Impresora.$inferSelect;
 type ConfiguracionNegocioRow = typeof ConfiguracionNegocio.$inferSelect;
-
-const PAGO_MIXTO_REGEX =
-  /\[Pago Mixto:\s*efectivo=\$([0-9]+(?:\.[0-9]+)?),\s*tarjeta=\$([0-9]+(?:\.[0-9]+)?)\]\s*/i;
 
 function safeParseJsonObject(raw: string): Record<string, unknown> {
   try {
@@ -128,36 +126,6 @@ function defaultNegocioDTO(): ConfiguracionNegocioDTO {
     logoAnchoDots: null,
     logoAltoDots: null,
     updatedAt: new Date().toISOString(),
-  };
-}
-
-function parsePagoMixtoNotas(notas: string | null): {
-  montoEfectivo: number | null;
-  montoTarjeta: number | null;
-  notasLimpias: string | null;
-} {
-  if (!notas) {
-    return { montoEfectivo: null, montoTarjeta: null, notasLimpias: null };
-  }
-
-  const match = notas.match(PAGO_MIXTO_REGEX);
-  if (!match) {
-    const trimmed = notas.trim();
-    return {
-      montoEfectivo: null,
-      montoTarjeta: null,
-      notasLimpias: trimmed.length > 0 ? trimmed : null,
-    };
-  }
-
-  const montoEfectivo = Number.parseFloat(match[1]!);
-  const montoTarjeta = Number.parseFloat(match[2]!);
-  const cleaned = notas.replace(PAGO_MIXTO_REGEX, "").trim();
-
-  return {
-    montoEfectivo: Number.isFinite(montoEfectivo) ? montoEfectivo : null,
-    montoTarjeta: Number.isFinite(montoTarjeta) ? montoTarjeta : null,
-    notasLimpias: cleaned.length > 0 ? cleaned : null,
   };
 }
 
@@ -565,8 +533,9 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
 
       const negocio = await getConfiguracionNegocio();
       const opts = impresora.opciones as OpcionesComprobante;
-      const { montoEfectivo, montoTarjeta, notasLimpias } = parsePagoMixtoNotas(venta.notas);
       const metodoPago = venta.metodoPago as MetodoPagoVenta;
+      const desglose = desglosarPagoVenta(venta);
+      const notasLimpias = venta.notas?.trim() || null;
 
       const abrirCajon =
         input.abrirCajon !== undefined
@@ -583,8 +552,8 @@ export function createImpresionService(options: ImpresionServiceOptions = {}) {
           metodoPago,
           cajeroNombre: venta.usuario?.nombre ?? null,
           clienteNombre: venta.cliente?.nombre ?? null,
-          montoEfectivo,
-          montoTarjeta,
+          montoEfectivo: metodoPago === "MIXTO" ? desglose.efectivo : null,
+          montoTarjeta: metodoPago === "MIXTO" ? desglose.tarjeta : null,
           notas: notasLimpias,
           detalles: venta.detalles.map((d) => ({
             productoNombre: d.variacion?.producto?.nombre ?? `Variación #${d.variacionId}`,

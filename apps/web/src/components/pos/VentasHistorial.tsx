@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { resumirVentasPorMetodo } from '@ticketflow/shared';
 import NumberFlow from '@number-flow/react';
 import { useVentas } from '../../queries/pos/queries.ts';
 import { useCorteActivo } from '../../queries/corte-caja/queries.ts';
@@ -60,20 +61,8 @@ export const VentasHistorial: React.FC = () => {
   }, [ventas, selectedMetodo, searchQuery]);
 
   // KPIs
-  const totalVendido = useMemo(() => {
-    return filteredVentas.reduce((acc, v) => acc + (v.total || 0), 0);
-  }, [filteredVentas]);
-
-  const totalEfectivo = useMemo(() => {
-    return filteredVentas
-      .filter((v) => v.metodoPago === 'EFECTIVO')
-      .reduce((acc, v) => acc + (v.total || 0), 0);
-  }, [filteredVentas]);
-
-  const totalElectronico = useMemo(() => {
-    return filteredVentas
-      .filter((v) => v.metodoPago === 'TARJETA' || v.metodoPago === 'TRANSFERENCIA')
-      .reduce((acc, v) => acc + (v.total || 0), 0);
+  const { totalVendido, totalEfectivo, totalElectronico } = useMemo(() => {
+    return resumirVentasPorMetodo(filteredVentas);
   }, [filteredVentas]);
 
   const formatDate = (dateStr?: string) => {

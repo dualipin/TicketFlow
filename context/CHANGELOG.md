@@ -8,6 +8,8 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 ## [Unreleased]
 
 ### Added
+- Módulo financiero compartido en `@ticketflow/shared` (`packages/shared/src/finanzas.ts`) con `validarPagoVenta`, `desglosarPagoVenta`, `resumirCorteCaja` y `resumirVentasPorMetodo` como fuente única de verdad para el desglose de `Venta` (`Pago Mixto`) y `Corte de Caja`.
+- Columnas explícitas `montoEfectivo` y `montoTarjeta` (`REAL NOT NULL DEFAULT 0`) en la tabla `Venta` con migración Drizzle (`packages/db/drizzle/`).
 - Descubrimiento automático de impresoras térmicas en red LAN (`GET /api/impresion/red/descubrir` para `ADMIN` y selector **Buscar en red LAN** en `ImpresoraFormDialog`) combinando escaneo TCP sin escritura en `:9100`, mDNS/DNS-SD y enriquecimiento con ARP/OUI, banner HTTP `:80`, reverse DNS y cruce con impresoras ya registradas.
 - ADR-0006 (`docs/adr/0006-server-side-raw-printing-zpl-escpos.md`), especificación técnica de impresión térmica en `docs/hardware/impresion.md` (Ribetec RT-420ME vía ZPL II y EPSON TM-T20III Receipt vía ESC/POS) y términos canónicos (`Comprobante`, `Etiqueta`, `Impresora`) en `GLOSSARY.md`.
 - Módulo completo de impresión térmica RAW en el monorepo:
@@ -32,6 +34,7 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
   - Cascarón de escritorio `apps/desktop` (Tauri v2 NSIS per-user en español) con sidecars `ticketflow-server` y `cloudflared`, bandeja del sistema, inicio automático con Windows, instancia única, panel de control nativo y auto-actualizaciones firmadas vía `.github/workflows/release.yml` hacia `dualipin/ticketflow-releases`.
 
 ### Changed
+- `pos.service.ts`, `corte-caja.service.ts` (`getActivo`, `cerrar`, `list`) e `impresion.service.ts` dejan de serializar/parsear `[Pago Mixto: ...]` en `Venta.notas` mediante expresiones regulares y delegan al módulo financiero compartido; se corrige el desglose de `MIXTO` en `CorteZTicketModal` (`corte-caja-engine.ts`), los KPIs de `VentasHistorial` y se muestra el desglose en `VentaDetailDrawer`.
 - Reorganización del monorepo: `packages/backend` → `apps/server` (`@ticketflow/server`) y `packages/frontend` → `apps/web` (`@ticketflow/web`).
 - Migración de persistencia de Prisma hacia Drizzle ORM (`drizzle-orm/bun-sqlite`).
 - Refactorización de las 5 rutas legacy del servidor (`auth`, `corte-caja`, `pos`, `taller`, `whatsapp`) a módulos verticales en `apps/server/src/modules/<modulo>/` validados con `@ticketflow/shared`.

@@ -6,5 +6,6 @@ export * from "./auth.ts";
 export * from "./taller.ts";
 export * from "./pos.ts";
 export * from "./corte-caja.ts";
+export * from "./finanzas.ts";
 export * from "./whatsapp.ts";
 export * from "./impresion.ts";

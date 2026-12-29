@@ -1,15 +1,20 @@
-import { describe, expect, it, beforeAll } from "bun:test";
-import { gt } from "drizzle-orm";
-import { Variacion, db } from "@ticketflow/db";
-import type { OperadorPublico } from "@ticketflow/shared";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { eq, inArray } from "drizzle-orm";
+import { Variacion, Venta, VentaDetalle, db } from "@ticketflow/db";
+import type {
+  CorteCaja,
+  CorteCajaActivoResponse,
+  OperadorPublico,
+  Venta as VentaDTO,
+} from "@ticketflow/shared";
 import { createServerApp } from "../../app.ts";
-import { calcularMontoEfectivoVenta } from "../corte-caja/index.ts";
 
 const TEST_SECRET = "test-secret-pos-corte-mixto-0123456789abcdef";
 const app = createServerApp({ secret: TEST_SECRET });
 
-let sampleVariacionId = 1;
+let serviceVariacionId = 1;
 let sessionCookie = "";
+const createdVentaIds: number[] = [];
 
 function extractSessionCookie(setCookieHeader: string | null): string {
   if (!setCookieHeader) return "";
@@ -18,13 +23,13 @@ function extractSessionCookie(setCookieHeader: string | null): string {
 }
 
 beforeAll(async () => {
-  const [existingVar] = await db
+  const [serviceVar] = await db
     .select()
     .from(Variacion)
-    .where(gt(Variacion.stock, 0))
+    .where(eq(Variacion.codigo, "SRV-FORM-01"))
     .limit(1);
-  if (existingVar) {
-    sampleVariacionId = existingVar.id;
+  if (serviceVar) {
+    serviceVariacionId = serviceVar.id;
   }
 
   const opRes = await app.request("/api/auth/operadores");
@@ -41,33 +46,16 @@ beforeAll(async () => {
   sessionCookie = extractSessionCookie(loginRes.headers.get("set-cookie"));
 });
 
+afterAll(async () => {
+  if (createdVentaIds.length > 0) {
+    await db
+      .delete(VentaDetalle)
+      .where(inArray(VentaDetalle.ventaId, createdVentaIds));
+    await db.delete(Venta).where(inArray(Venta.id, createdVentaIds));
+  }
+});
+
 describe("POS & Corte de Caja - Flujo de Pago Mixto (Dual-Tender)", () => {
-  describe("calcularMontoEfectivoVenta", () => {
-    it("returns full amount for pure EFECTIVO sales", () => {
-      const v = { total: 500, metodoPago: "EFECTIVO", notas: null };
-      expect(calcularMontoEfectivoVenta(v)).toBe(500);
-    });
-
-    it("returns 0 for pure TARJETA or TRANSFERENCIA sales", () => {
-      expect(calcularMontoEfectivoVenta({ total: 700, metodoPago: "TARJETA", notas: null })).toBe(0);
-      expect(calcularMontoEfectivoVenta({ total: 300, metodoPago: "TRANSFERENCIA", notas: null })).toBe(0);
-    });
-
-    it("extracts exact cash portion from MIXTO sale notes", () => {
-      const v = {
-        total: 1200,
-        metodoPago: "MIXTO",
-        notas: "[Pago Mixto: efectivo=$450.50, tarjeta=$749.50] Cliente pagó anticipo en efectivo",
-      };
-      expect(calcularMontoEfectivoVenta(v)).toBe(450.5);
-    });
-
-    it("returns 0 if MIXTO sale note is malformed or missing", () => {
-      expect(calcularMontoEfectivoVenta({ total: 500, metodoPago: "MIXTO", notas: null })).toBe(0);
-      expect(calcularMontoEfectivoVenta({ total: 500, metodoPago: "MIXTO", notas: "Nota sin tag" })).toBe(0);
-    });
-  });
-
   describe("POST /api/pos/ventas - Validación de Pago Mixto", () => {
     it("rejects MIXTO payment when montoEfectivo or montoTarjeta are missing", async () => {
       const res = await app.request("/api/pos/ventas", {
@@ -78,12 +66,12 @@ describe("POS & Corte de Caja - Flujo de Pago Mixto (Dual-Tender)", () => {
         },
         body: JSON.stringify({
           metodoPago: "MIXTO",
-          items: [{ variacionId: sampleVariacionId, cantidad: 1, precioUnit: 100 }],
+          items: [{ variacionId: serviceVariacionId, cantidad: 1, precioUnit: 100 }],
         }),
       });
 
       expect(res.status).toBe(400);
-      const data = await res.json();
+      const data = (await res.json()) as { error: string };
       expect(data.error).toContain("montoEfectivo");
     });
 
@@ -97,14 +85,70 @@ describe("POS & Corte de Caja - Flujo de Pago Mixto (Dual-Tender)", () => {
         body: JSON.stringify({
           metodoPago: "MIXTO",
           montoEfectivo: 40,
-          montoTarjeta: 50, // Sum = 90, Total = 100
-          items: [{ variacionId: sampleVariacionId, cantidad: 1, precioUnit: 100 }],
+          montoTarjeta: 50,
+          items: [{ variacionId: serviceVariacionId, cantidad: 1, precioUnit: 100 }],
         }),
       });
 
       expect(res.status).toBe(400);
-      const data = await res.json();
+      const data = (await res.json()) as { error: string };
       expect(data.error).toContain("no coincide con el total");
+    });
+  });
+
+  describe("Persistencia y Corte de Caja con columnas reales", () => {
+    it("persiste montoEfectivo y montoTarjeta sin prefijo en notas y cuadra el Corte de Caja", async () => {
+      const beforeActivoRes = await app.request("/api/corte-caja/activo", {
+        headers: { Cookie: sessionCookie },
+      });
+      expect(beforeActivoRes.status).toBe(200);
+      const beforeActivo =
+        (await beforeActivoRes.json()) as CorteCajaActivoResponse;
+      const ventasEfBefore = beforeActivo.corte?.ventasEfectivo ?? 0;
+
+      const res = await app.request("/api/pos/ventas", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: sessionCookie,
+        },
+        body: JSON.stringify({
+          metodoPago: "MIXTO",
+          montoEfectivo: 150,
+          montoTarjeta: 200,
+          notas: "Nota limpia del cajero",
+          items: [{ variacionId: serviceVariacionId, cantidad: 1, precioUnit: 350 }],
+        }),
+      });
+
+      expect(res.status).toBe(201);
+      const body = (await res.json()) as { venta: VentaDTO };
+      createdVentaIds.push(body.venta.id);
+
+      expect(body.venta.total).toBe(350);
+      expect(body.venta.montoEfectivo).toBe(150);
+      expect(body.venta.montoTarjeta).toBe(200);
+      expect(body.venta.notas).toBe("Nota limpia del cajero");
+      expect(body.venta.notas).not.toContain("[Pago Mixto:");
+
+      if (beforeActivo.activo && beforeActivo.corte) {
+        const afterActivoRes = await app.request("/api/corte-caja/activo", {
+          headers: { Cookie: sessionCookie },
+        });
+        expect(afterActivoRes.status).toBe(200);
+        const afterActivo =
+          (await afterActivoRes.json()) as CorteCajaActivoResponse;
+        expect(afterActivo.corte?.ventasEfectivo).toBe(ventasEfBefore + 150);
+
+        const listRes = await app.request("/api/corte-caja", {
+          headers: { Cookie: sessionCookie },
+        });
+        expect(listRes.status).toBe(200);
+        const cortes = (await listRes.json()) as CorteCaja[];
+        const target = cortes.find((c) => c.id === beforeActivo.corte?.id);
+        expect(target).toBeDefined();
+        expect(target?.ventasEfectivo).toBe(ventasEfBefore + 150);
+      }
     });
   });
 });

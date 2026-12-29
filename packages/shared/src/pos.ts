@@ -63,6 +63,8 @@ export interface Venta {
   usuarioId: number;
   total: number;
   metodoPago: MetodoPagoVenta;
+  montoEfectivo: number;
+  montoTarjeta: number;
   notas: string | null;
   fecha: string;
   detalles?: VentaDetalle[];

@@ -6,8 +6,7 @@ import {
   useImpresoras,
   usePrintEtiquetaVariacion,
 } from '../../queries/impresion/index.ts';
-import { CreateProductoModal } from './CreateProductoModal.tsx';
-import { EditProductoModal } from './EditProductoModal.tsx';
+import { ProductoEditorModal } from './ProductoEditorModal.tsx';
 import { ConfirmDeleteDialog } from './ConfirmDeleteDialog.tsx';
 import { Input } from '../ui/input.tsx';
 import { Button } from '../ui/button.tsx';
@@ -68,8 +67,9 @@ const TIPO_FILTER_OPTIONS = [
 ] as const;
 
 export const InventarioView: React.FC = () => {
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [editingProducto, setEditingProducto] = useState<ProductoWithDetails | null>(null);
+  const [editorState, setEditorState] = useState<
+    { open: false } | { open: true; producto: ProductoWithDetails | null }
+  >({ open: false });
   const [deletingProducto, setDeletingProducto] = useState<ProductoWithDetails | null>(null);
 
   const { data: impresoras } = useImpresoras();
@@ -123,8 +123,10 @@ export const InventarioView: React.FC = () => {
     try {
       await reactivarProducto.mutateAsync(prod.id);
       toast.success(`Producto "${prod.nombre}" reactivado en el catálogo`);
-    } catch (err: any) {
-      toast.error(err.message || 'Error al reactivar el producto');
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : 'Error al reactivar el producto';
+      toast.error(msg);
     }
   };
 
@@ -147,7 +149,7 @@ export const InventarioView: React.FC = () => {
         </div>
 
         <Button
-          onClick={() => setIsCreateModalOpen(true)}
+          onClick={() => setEditorState({ open: true, producto: null })}
           className="flex items-center gap-1.5 self-start sm:self-auto"
         >
           <Plus data-icon="inline-start" />
@@ -286,7 +288,7 @@ export const InventarioView: React.FC = () => {
                   setSearchQuery('');
                   setTipoFilter('ALL');
                   setCategoriaIdFilter('ALL');
-                  setIsCreateModalOpen(true);
+                  setEditorState({ open: true, producto: null });
                 }}
                 size="sm"
                 className="flex items-center gap-1.5"
@@ -486,7 +488,7 @@ export const InventarioView: React.FC = () => {
                                 type="button"
                                 variant="ghost"
                                 size="icon-sm"
-                                onClick={() => setEditingProducto(prod)}
+                                onClick={() => setEditorState({ open: true, producto: prod })}
                                 title="Editar producto"
                                 aria-label="Editar producto"
                                 className="text-muted-foreground hover:text-foreground"
@@ -517,17 +519,11 @@ export const InventarioView: React.FC = () => {
         </div>
       )}
 
-      {/* Modal de Creación */}
-      <CreateProductoModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-      />
-
-      {/* Modal de Edición */}
-      <EditProductoModal
-        isOpen={Boolean(editingProducto)}
-        onClose={() => setEditingProducto(null)}
-        producto={editingProducto}
+      {/* Modal Unificado de Creación y Edición */}
+      <ProductoEditorModal
+        isOpen={editorState.open}
+        producto={editorState.open ? editorState.producto : null}
+        onClose={() => setEditorState({ open: false })}
       />
 
       {/* Diálogo de Confirmación Destructivo */}

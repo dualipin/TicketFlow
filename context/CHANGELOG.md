@@ -7,6 +7,9 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+### Changed
+- Unificación de `CreateProductoModal` y `EditProductoModal` en un único módulo profundo para `Inventario` (`apps/web/src/components/inventario/ProductoEditorModal.tsx` y `producto-editor-engine.ts`) con estado único de `Variación`es, limpieza automática de fotografías temporales huérfanas y suite de pruebas unitarias (`producto-editor-engine.test.ts`).
+
 ### Added
 - Costura inyectable de base de datos en `@ticketflow/db` (`createDatabase`, `TicketFlowDb`, `DatabaseConnection`, `seed(database)`) y módulo unificado `UploadsStorage` (`apps/server/src/lib/uploads-storage.ts`) para guardado, borrado seguro, protección anti *path-traversal* y servicio HTTP con `Range` de `/uploads/*`.
 - Inyección de `db` y `UploadsStorage` desde `createServerApp` hacia los 9 módulos verticales del servidor, con transacciones atómicas síncronas (`bun:sqlite`) en `Taller`, `Inventario` y `Corte de Caja` (limpieza de archivos en disco tras commit y compensación ante fallos de inserción).

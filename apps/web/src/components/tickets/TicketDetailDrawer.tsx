@@ -1,16 +1,11 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/utils.ts';
 import { useTicket } from '../../queries/tickets/queries.ts';
-import { toast } from 'sonner';
 import {
   useAddBitacoraNota,
   useUpdateTicketCosto,
 } from '../../queries/tickets/mutations.ts';
-import {
-  selectImpresoraPorRol,
-  useImpresoras,
-  usePrintEtiquetaTicket,
-} from '../../queries/impresion/index.ts';
+import { useImpresionOperativa } from '../../queries/impresion/index.ts';
 import { TicketStatusBadge } from './TicketStatusBadge.tsx';
 import { TicketStatusWorkflow } from './TicketStatusWorkflow.tsx';
 import { TicketMediaCapture } from './TicketMediaCapture.tsx';
@@ -48,9 +43,7 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
 
   const addNotaMutation = useAddBitacoraNota();
   const updateCostoMutation = useUpdateTicketCosto();
-  const { data: impresoras } = useImpresoras();
-  const printEtiqueta = usePrintEtiquetaTicket();
-  const impresoraEtiquetas = selectImpresoraPorRol(impresoras, 'ETIQUETAS');
+  const { etiquetas } = useImpresionOperativa();
 
   const [newNotaText, setNewNotaText] = useState('');
   const [isEditingCosto, setIsEditingCosto] = useState(false);
@@ -62,35 +55,10 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
 
   const handlePrintEtiqueta = (copiasCount?: number) => {
     if (!ticket) return;
-    const copias = Math.max(
-      1,
-      Math.min(20, copiasCount ?? (Number.parseInt(labelCopias, 10) || 1))
-    );
-    const executePrint = () => {
-      printEtiqueta.mutate(
-        {
-          ticketId: ticket.id,
-          payload: { copias },
-        },
-        {
-          onSuccess: (res) => {
-            toast.success(res.mensaje);
-            setLabelPopoverOpen(false);
-          },
-          onError: (err) => {
-            toast.error('No se pudo imprimir la etiqueta', {
-              description:
-                err instanceof Error ? err.message : 'Verifica la impresora.',
-              action: {
-                label: 'Reintentar',
-                onClick: executePrint,
-              },
-            });
-          },
-        }
-      );
-    };
-    executePrint();
+    void etiquetas.imprimirTicket(ticket.id, {
+      copias: copiasCount ?? labelCopias,
+      onSuccess: () => setLabelPopoverOpen(false),
+    });
   };
 
   const handleAddNota = (e: React.FormEvent) => {
@@ -151,11 +119,11 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={!impresoraEtiquetas}
+                        disabled={!etiquetas.disponible}
                         title={
-                          impresoraEtiquetas
-                            ? 'Imprimir etiqueta ZPL'
-                            : 'Sin impresora de etiquetas configurada'
+                          etiquetas.resumenDestino
+                            ? `Imprimir etiqueta ZPL en ${etiquetas.resumenDestino}`
+                            : 'Sin impresora de etiquetas adheribles (ZPL) activa'
                         }
                       />
                     }
@@ -169,7 +137,7 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
                         Imprimir Etiqueta ({ticket.folio})
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        Selecciona la cantidad de copias ZPL.
+                        {etiquetas.resumenDestino ?? 'Selecciona la cantidad de copias ZPL.'}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -198,11 +166,11 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
                     <Button
                       type="button"
                       size="sm"
-                      disabled={printEtiqueta.isPending}
+                      disabled={etiquetas.isPrintingTicket}
                       onClick={() => handlePrintEtiqueta()}
                       className="w-full"
                     >
-                      {printEtiqueta.isPending ? (
+                      {etiquetas.isPrintingTicket ? (
                         <Spinner data-icon="inline-start" />
                       ) : (
                         <Printer data-icon="inline-start" />

@@ -1,12 +1,7 @@
 import React, { useEffect, useCallback } from 'react';
 import NumberFlow from '@number-flow/react';
-import { toast } from 'sonner';
 import type { CartItem, MetodoPagoVenta } from '../../api/types.ts';
-import {
-  selectImpresoraPorRol,
-  useImpresoras,
-  usePrintComprobanteVenta,
-} from '../../queries/impresion/index.ts';
+import { useImpresionOperativa } from '../../queries/impresion/index.ts';
 import {
   Dialog,
   DialogContent,
@@ -42,58 +37,17 @@ export const PosSaleSuccessModal: React.FC<PosSaleSuccessModalProps> = ({
   onClose,
   summary,
 }) => {
-  const { data: impresoras } = useImpresoras();
-  const printComprobante = usePrintComprobanteVenta();
-  const impresoraComprobantes = selectImpresoraPorRol(
-    impresoras,
-    'COMPROBANTES'
-  );
+  const { comprobantes } = useImpresionOperativa();
 
   const handlePrint = useCallback(() => {
     if (!summary) return;
-
-    if (!impresoraComprobantes) {
-      toast.info('Sin impresora térmica configurada', {
-        description: 'Usando el diálogo de impresión del navegador.',
-      });
-      window.print();
-      return;
-    }
-
-    const payload =
-      summary.metodoPago === 'EFECTIVO'
-        ? {
-            montoRecibido: summary.montoRecibido,
-            cambio: summary.cambio,
-          }
-        : {};
-
-    const executePrint = () => {
-      printComprobante.mutate(
-        {
-          ventaId: summary.ventaId,
-          payload,
-        },
-        {
-          onSuccess: (res) => {
-            toast.success(res.mensaje);
-          },
-          onError: (err) => {
-            toast.error('No se pudo imprimir el comprobante', {
-              description:
-                err instanceof Error ? err.message : 'Verifica la impresora.',
-              action: {
-                label: 'Reintentar',
-                onClick: executePrint,
-              },
-            });
-          },
-        }
-      );
-    };
-
-    executePrint();
-  }, [summary, impresoraComprobantes, printComprobante]);
+    void comprobantes.imprimirVenta(summary.ventaId, {
+      metodoPago: summary.metodoPago,
+      montoRecibido: summary.montoRecibido,
+      cambio: summary.cambio,
+      fallbackNavegador: true,
+    });
+  }, [summary, comprobantes]);
 
   // Atajos de teclado mientras el modal está abierto:
   // [Enter] -> Nueva Venta (Cerrar modal y limpiar)
@@ -239,10 +193,15 @@ export const PosSaleSuccessModal: React.FC<PosSaleSuccessModalProps> = ({
               type="button"
               variant="outline"
               onClick={handlePrint}
-              disabled={printComprobante.isPending}
+              disabled={comprobantes.isPrintingVenta}
+              title={
+                comprobantes.resumenDestino
+                  ? `Imprimir en ${comprobantes.resumenDestino}`
+                  : 'Imprimir usando el diálogo del navegador'
+              }
               className="gap-2 text-xs h-10 w-full sm:w-auto"
             >
-              {printComprobante.isPending ? (
+              {comprobantes.isPrintingVenta ? (
                 <Spinner data-icon="inline-start" />
               ) : (
                 <Printer data-icon="inline-start" />

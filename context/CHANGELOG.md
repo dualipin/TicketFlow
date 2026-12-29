@@ -8,6 +8,7 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 ## [Unreleased]
 
 ### Changed
+- Despacho único de impresión térmica en `@ticketflow/web` (`apps/web/src/lib/impresion-dispatch.ts`, `impresion-dispatch.test.ts` y `apps/web/src/queries/impresion/useImpresionOperativa.ts`) con separación estricta de canales por rol y protocolo (`comprobantes` ESC/POS vs `etiquetas` ZPL), sin restricción de transporte (`WINDOWS_SPOOLER` o `TCP_RAW`), reintentos homogéneos con diagnóstico de conexión y migración de las 8 vistas operativas (`PosTerminal`, `PosSaleSuccessModal`, `VentaDetailDrawer`, `CorteCajaView`, `CreateTicketModal`, `TicketDetailDrawer`, `InventarioView` y `CustomLabelDialog`).
 - Unificación de `CreateProductoModal` y `EditProductoModal` en un único módulo profundo para `Inventario` (`apps/web/src/components/inventario/ProductoEditorModal.tsx` y `producto-editor-engine.ts`) con estado único de `Variación`es, limpieza automática de fotografías temporales huérfanas y suite de pruebas unitarias (`producto-editor-engine.test.ts`).
 
 ### Added

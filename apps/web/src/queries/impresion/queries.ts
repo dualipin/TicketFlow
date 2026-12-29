@@ -6,6 +6,10 @@ import type {
   Impresora,
   RolImpresora,
 } from '../../api/types.ts';
+import {
+  selectImpresoraComprobantes,
+  selectImpresoraEtiquetas,
+} from '../../lib/impresion-dispatch.ts';
 import { impresionKeys } from './keys.ts';
 
 export async function fetchImpresoras(init?: {
@@ -56,10 +60,9 @@ export function selectImpresoraPorRol(
   impresoras: Impresora[] | undefined,
   rol: RolImpresora
 ): Impresora | undefined {
-  if (!impresoras || impresoras.length === 0) return undefined;
-  const activas = impresoras.filter((p) => p.rol === rol && p.activa);
-  if (activas.length === 0) return undefined;
-  return activas.find((p) => p.esPredeterminada) ?? activas[0];
+  return rol === 'COMPROBANTES'
+    ? selectImpresoraComprobantes(impresoras)
+    : selectImpresoraEtiquetas(impresoras);
 }
 
 export function useImpresoras() {

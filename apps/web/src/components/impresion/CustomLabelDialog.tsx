@@ -1,11 +1,6 @@
 import React, { useState } from 'react';
-import { toast } from 'sonner';
 import { AlertCircle, Plus, Printer, QrCode, Trash2 } from 'lucide-react';
-import {
-  selectImpresoraPorRol,
-  useImpresoras,
-  usePrintEtiquetaPersonalizada,
-} from '../../queries/impresion/index.ts';
+import { useImpresionOperativa } from '../../queries/impresion/index.ts';
 import { Alert, AlertDescription } from '../ui/alert.tsx';
 import { Button } from '../ui/button.tsx';
 import {
@@ -52,8 +47,7 @@ export const CustomLabelDialog: React.FC<CustomLabelDialogProps> = ({
   open,
   onOpenChange,
 }) => {
-  const { data: impresoras } = useImpresoras();
-  const printMutation = usePrintEtiquetaPersonalizada();
+  const { etiquetas } = useImpresionOperativa();
 
   const [qrContenido, setQrContenido] = useState('');
   const [titulo, setTitulo] = useState('');
@@ -63,8 +57,6 @@ export const CustomLabelDialog: React.FC<CustomLabelDialogProps> = ({
   const [altoMm, setAltoMm] = useState('25');
   const [copias, setCopias] = useState('1');
   const [formError, setFormError] = useState<string | null>(null);
-
-  const impresoraEtiquetas = selectImpresoraPorRol(impresoras, 'ETIQUETAS');
 
   const activeWidthMm =
     preset === 'custom'
@@ -99,31 +91,6 @@ export const CustomLabelDialog: React.FC<CustomLabelDialogProps> = ({
     );
   };
 
-  const executePrint = (payload: {
-    qrContenido: string;
-    titulo?: string;
-    lineas: string[];
-    anchoMm: number;
-    altoMm: number;
-    copias: number;
-  }) => {
-    printMutation.mutate(payload, {
-      onSuccess: (res) => {
-        toast.success(res.mensaje);
-        onOpenChange(false);
-      },
-      onError: (err) => {
-        toast.error('No se pudo imprimir la etiqueta', {
-          description: err instanceof Error ? err.message : undefined,
-          action: {
-            label: 'Reintentar',
-            onClick: () => executePrint(payload),
-          },
-        });
-      },
-    });
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -140,14 +107,19 @@ export const CustomLabelDialog: React.FC<CustomLabelDialogProps> = ({
       return;
     }
 
-    executePrint({
-      qrContenido: cleanQr,
-      titulo: titulo.trim() || undefined,
-      lineas: lineas.map((l) => l.trim()).filter((l) => l.length > 0),
-      anchoMm: activeWidthMm,
-      altoMm: activeHeightMm,
-      copias: parsedCopias,
-    });
+    void etiquetas.imprimirPersonalizada(
+      {
+        qrContenido: cleanQr,
+        titulo: titulo.trim() || undefined,
+        lineas: lineas.map((l) => l.trim()).filter((l) => l.length > 0),
+        anchoMm: activeWidthMm,
+        altoMm: activeHeightMm,
+        copias: parsedCopias,
+      },
+      {
+        onSuccess: () => onOpenChange(false),
+      }
+    );
   };
 
   const visibleLines = lineas.map((l) => l.trim()).filter((l) => l.length > 0);
@@ -170,7 +142,7 @@ export const CustomLabelDialog: React.FC<CustomLabelDialogProps> = ({
           onSubmit={(e) => void handleSubmit(e)}
           className="flex-1 overflow-y-auto flex flex-col gap-4 py-1 pr-1"
         >
-          {!impresoraEtiquetas && (
+          {!etiquetas.disponible && (
             <Alert>
               <AlertCircle strokeWidth={1.75} className="size-4" />
               <AlertDescription className="text-xs">
@@ -218,6 +190,7 @@ export const CustomLabelDialog: React.FC<CustomLabelDialogProps> = ({
             </div>
             <span className="font-mono text-xs text-muted-foreground">
               Vista previa proporcional · {activeWidthMm} × {activeHeightMm} mm
+              {etiquetas.resumenDestino ? ` · ${etiquetas.resumenDestino}` : ''}
             </span>
           </div>
 
@@ -369,15 +342,15 @@ export const CustomLabelDialog: React.FC<CustomLabelDialogProps> = ({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              disabled={printMutation.isPending}
+              disabled={etiquetas.isPrintingPersonalizada}
             >
               Cancelar
             </Button>
             <Button
               type="submit"
-              disabled={printMutation.isPending || !impresoraEtiquetas}
+              disabled={etiquetas.isPrintingPersonalizada || !etiquetas.disponible}
             >
-              {printMutation.isPending ? (
+              {etiquetas.isPrintingPersonalizada ? (
                 <Spinner data-icon="inline-start" />
               ) : (
                 <Printer data-icon="inline-start" />

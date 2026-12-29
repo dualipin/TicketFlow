@@ -1,12 +1,7 @@
 import React from 'react';
 import { desglosarPagoVenta } from '@ticketflow/shared';
-import { toast } from 'sonner';
 import { useVenta } from '../../queries/pos/queries.ts';
-import {
-  selectImpresoraPorRol,
-  useImpresoras,
-  usePrintComprobanteVenta,
-} from '../../queries/impresion/index.ts';
+import { useImpresionOperativa } from '../../queries/impresion/index.ts';
 import {
   Sheet,
   SheetContent,
@@ -29,39 +24,11 @@ export const VentaDetailDrawer: React.FC<VentaDetailDrawerProps> = ({
   onClose,
 }) => {
   const { data: venta, isLoading, isError, error } = useVenta(ventaId ?? 0);
-  const { data: impresoras } = useImpresoras();
-  const printComprobante = usePrintComprobanteVenta();
-  const impresoraComprobantes = selectImpresoraPorRol(
-    impresoras,
-    'COMPROBANTES'
-  );
+  const { comprobantes } = useImpresionOperativa();
 
   const handleReprint = () => {
     if (!venta) return;
-    const executeReprint = () => {
-      printComprobante.mutate(
-        {
-          ventaId: venta.id,
-          payload: { abrirCajon: false },
-        },
-        {
-          onSuccess: (res) => {
-            toast.success(res.mensaje);
-          },
-          onError: (err) => {
-            toast.error('No se pudo reimprimir el comprobante', {
-              description:
-                err instanceof Error ? err.message : 'Verifica la impresora.',
-              action: {
-                label: 'Reintentar',
-                onClick: executeReprint,
-              },
-            });
-          },
-        }
-      );
-    };
-    executeReprint();
+    void comprobantes.imprimirVenta(venta.id, { abrirCajon: false });
   };
 
   const formatDate = (dateStr?: string) => {
@@ -267,10 +234,15 @@ export const VentaDetailDrawer: React.FC<VentaDetailDrawerProps> = ({
               type="button"
               variant="outline"
               onClick={handleReprint}
-              disabled={printComprobante.isPending || !impresoraComprobantes}
+              disabled={comprobantes.isPrintingVenta || !comprobantes.disponible}
+              title={
+                comprobantes.resumenDestino
+                  ? `Reimprimir en ${comprobantes.resumenDestino}`
+                  : 'Sin impresora de comprobantes (ESC/POS) activa'
+              }
               className="w-full"
             >
-              {printComprobante.isPending ? (
+              {comprobantes.isPrintingVenta ? (
                 <Spinner data-icon="inline-start" />
               ) : (
                 <Printer data-icon="inline-start" />

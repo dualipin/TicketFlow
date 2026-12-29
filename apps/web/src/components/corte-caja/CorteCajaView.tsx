@@ -2,11 +2,7 @@ import React, { useState } from 'react';
 import type { CorteCaja, CorteCajaActivo } from '../../api/types.ts';
 import { useCorteActivo, useCortes } from '../../queries/corte-caja/queries.ts';
 import { useCerrarCorte } from '../../queries/corte-caja/mutations.ts';
-import {
-  selectImpresoraPorRol,
-  useAbrirCajon,
-  useImpresoras,
-} from '../../queries/impresion/index.ts';
+import { useImpresionOperativa } from '../../queries/impresion/index.ts';
 import { useAuth } from '../../lib/auth-context.tsx';
 import { AbrirCajaModal } from './AbrirCajaModal.tsx';
 import { ArqueoCajaForm } from './ArqueoCajaForm.tsx';
@@ -54,26 +50,11 @@ export const CorteCajaView: React.FC = () => {
 
   const { data: corteActivoData, isLoading: isLoadingActivo } = useCorteActivo();
   const { data: cortesHistory, isLoading: isLoadingHistory } = useCortes();
-  const { data: impresoras } = useImpresoras();
   const cerrarCorte = useCerrarCorte();
-  const abrirCajon = useAbrirCajon();
-  const impresoraComprobantes = selectImpresoraPorRol(
-    impresoras,
-    'COMPROBANTES'
-  );
+  const { comprobantes } = useImpresionOperativa();
 
   const handleAbrirCajon = () => {
-    abrirCajon.mutate(undefined, {
-      onSuccess: (res) => {
-        toast.success(res.mensaje);
-      },
-      onError: (err) => {
-        toast.error('No se pudo abrir el cajón', {
-          description:
-            err instanceof Error ? err.message : 'Verifica la impresora.',
-        });
-      },
-    });
+    void comprobantes.abrirCajon();
   };
 
   // Modales
@@ -171,16 +152,21 @@ export const CorteCajaView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {impresoraComprobantes && (
+          {comprobantes.disponible && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleAbrirCajon}
-              disabled={abrirCajon.isPending}
+              disabled={comprobantes.isOpeningCajon}
+              title={
+                comprobantes.resumenDestino
+                  ? `Abrir cajón vía ${comprobantes.resumenDestino}`
+                  : undefined
+              }
               className="gap-1.5"
             >
-              {abrirCajon.isPending ? (
+              {comprobantes.isOpeningCajon ? (
                 <Spinner data-icon="inline-start" />
               ) : (
                 <Inbox data-icon="inline-start" />

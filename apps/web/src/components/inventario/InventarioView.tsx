@@ -1,11 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useProductos, useCategorias } from '../../queries/inventario/queries.ts';
 import { useReactivarProducto } from '../../queries/inventario/mutations.ts';
-import {
-  selectImpresoraPorRol,
-  useImpresoras,
-  usePrintEtiquetaVariacion,
-} from '../../queries/impresion/index.ts';
+import { useImpresionOperativa } from '../../queries/impresion/index.ts';
 import { ProductoEditorModal } from './ProductoEditorModal.tsx';
 import { ConfirmDeleteDialog } from './ConfirmDeleteDialog.tsx';
 import { Input } from '../ui/input.tsx';
@@ -72,10 +68,7 @@ export const InventarioView: React.FC = () => {
   >({ open: false });
   const [deletingProducto, setDeletingProducto] = useState<ProductoWithDetails | null>(null);
 
-  const { data: impresoras } = useImpresoras();
-  const hasEtiquetaPrinter = Boolean(
-    selectImpresoraPorRol(impresoras, 'ETIQUETAS')
-  );
+  const { etiquetas } = useImpresionOperativa();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [tipoFilter, setTipoFilter] = useState<'ALL' | '0' | '1'>('ALL');
@@ -428,7 +421,12 @@ export const InventarioView: React.FC = () => {
                                   <VariacionLabelPopover
                                     variacionId={v.id}
                                     sku={v.codigo}
-                                    disabled={!hasEtiquetaPrinter}
+                                    disabled={!etiquetas.disponible}
+                                    resumenDestino={etiquetas.resumenDestino}
+                                    isPrinting={etiquetas.isPrintingVariacion}
+                                    onPrint={(opts) =>
+                                      void etiquetas.imprimirVariacion(v.id, opts)
+                                    }
                                   />
                                 </div>
                               </div>
@@ -540,51 +538,34 @@ interface VariacionLabelPopoverProps {
   variacionId: number;
   sku: string;
   disabled: boolean;
+  resumenDestino: string | null;
+  isPrinting: boolean;
+  onPrint: (options: {
+    sku: string;
+    copias: string;
+    incluirPrecio: boolean;
+    onSuccess: () => void;
+  }) => void;
 }
 
 const VariacionLabelPopover: React.FC<VariacionLabelPopoverProps> = ({
-  variacionId,
   sku,
   disabled,
+  resumenDestino,
+  isPrinting,
+  onPrint,
 }) => {
   const [open, setOpen] = useState(false);
   const [copias, setCopias] = useState('1');
   const [incluirPrecio, setIncluirPrecio] = useState(true);
-  const printEtiqueta = usePrintEtiquetaVariacion();
 
   const handlePrint = () => {
-    const parsedCopias = Math.max(
-      1,
-      Math.min(50, Number.parseInt(copias, 10) || 1)
-    );
-    const executePrint = () => {
-      printEtiqueta.mutate(
-        {
-          variacionId,
-          payload: {
-            copias: parsedCopias,
-            incluirPrecio,
-          },
-        },
-        {
-          onSuccess: (res) => {
-            toast.success(res.mensaje);
-            setOpen(false);
-          },
-          onError: (err) => {
-            toast.error(`No se pudo imprimir etiqueta de ${sku}`, {
-              description:
-                err instanceof Error ? err.message : 'Verifica la impresora.',
-              action: {
-                label: 'Reintentar',
-                onClick: executePrint,
-              },
-            });
-          },
-        }
-      );
-    };
-    executePrint();
+    onPrint({
+      sku,
+      copias,
+      incluirPrecio,
+      onSuccess: () => setOpen(false),
+    });
   };
 
   return (
@@ -597,9 +578,9 @@ const VariacionLabelPopover: React.FC<VariacionLabelPopoverProps> = ({
             size="icon-sm"
             disabled={disabled}
             title={
-              disabled
-                ? 'Sin impresora de etiquetas configurada'
-                : 'Imprimir Etiqueta ZPL'
+              resumenDestino
+                ? `Imprimir Etiqueta ZPL en ${resumenDestino}`
+                : 'Sin impresora de etiquetas adheribles (ZPL) activa'
             }
             aria-label={`Imprimir etiqueta de ${sku}`}
             className="size-6 text-muted-foreground hover:text-foreground"
@@ -614,7 +595,7 @@ const VariacionLabelPopover: React.FC<VariacionLabelPopoverProps> = ({
             Etiqueta SKU: <span className="font-mono">{sku}</span>
           </span>
           <span className="text-xs text-muted-foreground">
-            Copias para imprimir en ZPL.
+            {resumenDestino ?? 'Copias para imprimir en ZPL.'}
           </span>
         </div>
 
@@ -654,11 +635,11 @@ const VariacionLabelPopover: React.FC<VariacionLabelPopoverProps> = ({
         <Button
           type="button"
           size="sm"
-          disabled={printEtiqueta.isPending}
+          disabled={isPrinting}
           onClick={handlePrint}
           className="w-full"
         >
-          {printEtiqueta.isPending ? (
+          {isPrinting ? (
             <Spinner data-icon="inline-start" />
           ) : (
             <Printer data-icon="inline-start" />
